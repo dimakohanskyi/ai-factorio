@@ -1,0 +1,91 @@
+// Types mirror internal/web (summary, detail, step) and run.State / run.Event.
+
+export type Event = { ts: string; step: string; repo: string; round: number; event: string; detail: string }
+
+export type Summary = {
+  change: string
+  ticket: string
+  repos: string[]
+  status: 'running' | 'waiting' | 'stopped' | 'done'
+  waiting?: string
+  reason?: string
+  size?: string
+  cursor: number
+  runs: Record<string, number>
+  pr: Record<string, number>
+  cost_usd: number
+  credits: number
+  updated: string
+  gone?: boolean
+  step: string
+  marks: string[]
+  prs: string[]
+  last: Event[] | null
+  title: string
+  queued?: boolean // waits for a QA slot
+  laps: number
+  since: string // when it began to wait or run in this step
+}
+
+export type Step = {
+  id: string
+  unit: number
+  kind: string
+  repos?: string[]
+  state: 'pass' | 'fail' | 'running' | 'pending' | 'you'
+  round: number
+  note?: string
+  detail?: string
+}
+
+export type Run = {
+  step: string
+  repo: string
+  round: number // the round of this step, as in <step>[--<repo>]-r<n>
+  lap: number // 1 + number of back_to events before this run started
+  state: 'pass' | 'fail' | 'running' | 'accepted' | 'stopped'
+  verdict: string
+  summary: string
+  feedback: string
+  start: string // ISO time
+  end?: string // ISO time
+  cost_usd: number // 0 when not known
+  credits: number // 0 when not known
+  queued?: boolean // waits for a QA slot
+}
+
+export type TicketDoc = { id: string; title: string; goal: string; criteria: string[] }
+
+// On Detail, runs is the history (Run[]), not Summary's <step>--<repo> -> last round map.
+export type Detail = Omit<Summary, 'runs'> & { steps: Step[]; events: Event[] | null; runs: Run[]; doc: TicketDoc }
+
+export type CostRow = { step: string; cost_usd: number; credits: number; rework_usd: number; rework_credits: number }
+export type Costs = { today: CostRow[]; all: CostRow[] } // GET /api/costs
+// GET /api/changes/{name}/log/{step}?repo=&round=   round is optional
+
+// The token comes once in the URL (?token=, printed by `factory web`) and stays in sessionStorage.
+const url = new URL(location.href)
+if (url.searchParams.has('token')) {
+  sessionStorage.setItem('factory-token', url.searchParams.get('token')!)
+  url.searchParams.delete('token')
+  history.replaceState(null, '', url)
+}
+
+async function ok(r: Response) {
+  if (!r.ok) throw new Error((await r.text()).trim() || r.statusText)
+  return r
+}
+
+export const getJSON = async <T>(path: string): Promise<T> => (await ok(await fetch(path))).json()
+export const getText = async (path: string) => (await ok(await fetch(path))).text()
+
+export async function post(path: string, body: object = {}) {
+  const r = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Factory-Token': sessionStorage.getItem('factory-token') ?? '' },
+    body: JSON.stringify(body),
+  })
+  return (await ok(r)).json() as Promise<{ started: string; log: string }>
+}
+
+export const enc = encodeURIComponent

@@ -1,0 +1,119 @@
+# Example store config. Copy to <store>/factory.yaml. Contract: CONTRACTS.md section 2.
+# Relative paths are relative to the store folder.
+version: 1
+
+# Host folder that holds the skill sets. Mounted read-only at /skillsets in
+# every sandbox, so a saved skill edit is seen by the next step (D23).
+skillsets: ../dwizard-factory/skillsets
+# Default skill set for every agent step. A step in pipeline.yaml can
+# override it with `skillset:`.
+skillset: spec-driven
+
+# Per-step caps, one per agent CLI (dollars vs credits, C1).
+# model: optional default --model for the agent; a mode's models: entry for the step id wins, then a step's model: in pipeline.yaml.
+agents:
+  claude:  { budget_usd: 5 }        # passed as claude --max-budget-usd
+  copilot: { budget_credits: 50 }   # passed as copilot --max-ai-credits
+
+# Optional per sandbox: agent CLI, cpus, memory. Empty keeps the built-in default
+# (copilot; thinker 1 cpu 2g, builder 4 cpu 6g, checker 2 cpu 3584m). Read when the sandbox is created:
+# so after an edit remove the old sandboxes (R in the TUI, or sbx rm -f).
+# sandboxes:
+#   thinker: { agent: copilot, cpus: 1, memory: 2g }
+#   builder: { agent: claude,  cpus: 4, memory: 6g }
+#   checker: { agent: claude,  cpus: 2, memory: 3584m }
+
+# Modes: named sets of sandboxes, agents, models and budget. Switch with `mode:` here, `--mode`, or $DWIZARD_MODE.
+# The active mode replaces the top-level sandboxes, agents and models above; its budget overrides budget fields
+# that it sets. A step runs the agent of its sandbox. models: step id (pipeline.yaml) -> model.
+# modes:
+#   claude:
+#     sandboxes: { thinker: { agent: claude }, builder: { agent: claude }, checker: { agent: claude } }
+#     agents:    { claude: { budget_usd: 5, model: claude-sonnet-5-5 } }
+#     models:    { apply: claude-opus-5-5 }
+#     budget:    { change_usd: 30 }
+#   copilot:
+#     sandboxes: { thinker: { agent: copilot }, builder: { agent: copilot }, checker: { agent: copilot } }
+#     agents:    { copilot: { budget_credits: 150, model: fusion } }
+#     budget:    { change_credits: 300 }
+# mode: claude
+
+# Optional: every notification (also shown as a macOS one) goes to a Telegram bot too.
+# The token: either `token:` here (do not commit this file then) or token_env: the NAME of an env var that holds it.
+# token: wins. Create the bot with @BotFather.
+# telegram: { token: "123456:ABC...", chat_id: 123456789 }
+# telegram: { token_env: FACTORY_TG_TOKEN, chat_id: 123456789 }
+
+# Limits that stop a run and ask you (D18).
+budget:
+  step_minutes: 60      # wall time per step
+  change_usd: 30        # sum over all claude steps of one change
+  change_credits: 300   # sum over all copilot steps of one change
+
+# How many QA steps run at the same time on this Mac, all stores together. The others wait (D56). Default 2.
+# Use the same number in every store. Set 1 if the Mac is slow.
+# qa_slots: 2
+
+# Target repos. A change names one or more of them (D28).
+# Optional: MCP servers of this project. Register each one first: sbx mcp add <name> --url <url>
+# Sandboxes: thinker, builder, checker. An agent gets all tools of the server. builder and checker run repo code.
+# No server is added by itself. office is a normal server: list it here if the agents must use it, and say in
+# instructions.md (below) when to call it. A change needs new sandboxes (see below).
+# mcp:
+#   atlassian: [thinker]
+#   office: [thinker, builder, checker]
+#
+# Optional: Jira tasks for tickets. Needs an atlassian server for the thinker in mcp:.
+# jira: {site: team.atlassian.net, project: ABC, type: Task}
+
+# Optional: <store>/instructions.md. The runner puts its text in the prompt of every pipeline agent.
+# Write no secrets in it.
+
+# Optional: project tools and hosts. The factory installs only gh and the agent CLI, no programming language.
+# network: sandbox (thinker, builder, checker) -> hosts it may reach, host or host:port. It can only allow:
+#   GitHub hosts and wildcards are refused.
+# setup: sandbox (builder, checker) -> shell commands. They run once as root, after the factory's own setup,
+#   when the sandbox is created. Write no secrets in them.
+# A change in mcp:, network: or setup: needs new sandboxes: press R in the TUI, or sbx rm -f <name>.
+# If you remove the thinker, the explorer conversations in it are deleted.
+#
+# Go example. Remove the "# " to use it.
+# network:
+#   builder: [go.dev, dl.google.com]
+#   checker: [go.dev, dl.google.com]
+# setup:
+#   builder: &gosetup |
+#     arch=$(dpkg --print-architecture)
+#     v=$(curl -fsSL --retry 5 --retry-all-errors 'https://go.dev/VERSION?m=text' | head -1)
+#     # v=go1.27.1   # for a fixed version, use a line like this in place of the line above
+#     curl -fsSL --retry 5 --retry-all-errors -o /tmp/go.tgz "https://go.dev/dl/$v.linux-$arch.tar.gz"
+#     tar -C /usr/local -xzf /tmp/go.tgz && rm /tmp/go.tgz
+#     ln -sf /usr/local/go/bin/go /usr/local/go/bin/gofmt /usr/local/bin/
+#     curl -fsSL --retry 5 --retry-all-errors https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b /usr/local/bin
+#     su agent -c "go version; golangci-lint version"
+#   checker: *gosetup
+
+repos:
+  dwizard-mock:
+    path: ../dwizard-mock          # local checkout
+    github: OWNER/dwizard-mock     # owner/name, used for PRs and labels
+    base: main                     # branch the PR targets
+    # checks:                      # optional: intake finds them per change (changes/<c>/checks.yaml, D32);
+    #   lint:  golangci-lint run ./...   # set one here only to override what intake found.
+    #   build: go build ./...            # A plain command runs in the sandbox, so these need
+    #   test:  go test ./...             # the Go example above.
+    context: |                     # free text given to agents in the ctx JSON
+      Small Go HTTP JSON service for notes. Standard library only.
+      In-memory store. See AGENTS.md in the repo.
+    rules:                         # extra rules per artifact or step id, list of strings
+      proposal: []
+
+  dwizard-mock-client:
+    path: ../dwizard-mock-client
+    github: OWNER/dwizard-mock-client
+    base: main
+    context: |
+      Go client for the dwizard-mock notes API, plus a small `notes` CLI.
+      Tests use httptest.Server. See AGENTS.md in the repo.
+    rules:
+      proposal: []

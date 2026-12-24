@@ -1,0 +1,175 @@
+// The Hub, station, cost and start windows.
+import { useEffect, useState } from 'react'
+import { getJSON, type CostRow, type Costs, type Summary } from './api'
+import type { Station } from './map'
+import { boxOf } from './where'
+import { Card, STATIONS, bySince, num, stepName, usd, type Actions } from './ui'
+
+/** A bar for each step. Dollars and credits are two different units, so they are two charts. */
+export function Bars({ rows }: { rows: CostRow[] }) {
+  return (
+    <>
+      {([['cost_usd', 'rework_usd', usd, 'cost'], ['credits', 'rework_credits', num, 'credits']] as const).map(([all, rework, show, unit]) => {
+        const total = rows.reduce((a, r) => a + r[all], 0)
+        if (!total) return null
+        const max = Math.max(...rows.map((r) => r[all]))
+        const again = rows.reduce((a, r) => a + r[rework], 0)
+        return (
+          <div key={unit}>
+            <p>
+              Total {unit}: <b>{show(total)}</b>. Repairs: {Math.round((again / total) * 100)}%.
+            </p>
+            {rows
+              .filter((r) => r[all] > 0)
+              .map((r) => (
+                <div key={r.step} className="g">
+                  <span>{stepName(r.step)}</span>
+                  <i>
+                    <u style={{ width: `${((r[all] - r[rework]) / max) * 100}%` }} />
+                    <u style={{ width: `${(r[rework] / max) * 100}%` }} />
+                  </i>
+                  <b>{show(r[all])}</b>
+                </div>
+              ))}
+          </div>
+        )
+      })}
+      <p className="dim">Red is work in round 2 or later.</p>
+    </>
+  )
+}
+
+function useCosts(tick: number) {
+  const [costs, setCosts] = useState<Costs | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    getJSON<Costs>('/api/costs')
+      .then((c) => (setCosts(c), setError('')))
+      .catch((e) => setError((e as Error).message))
+  }, [tick])
+  return { costs, error }
+}
+
+export function CostWindow({ tick }: { tick: number }) {
+  const { costs, error } = useCosts(tick)
+  if (!costs) return <div className="in">{error ? `Cannot load the costs: ${error}` : 'Loading…'}</div>
+  return (
+    <>
+      {([['Today', costs.today], ['All time', costs.all]] as const).map(([title, rows]) => (
+        <div key={title} className="in">
+          <h3>{title}</h3>
+          {rows?.length ? <Bars rows={rows} /> : <p className="dim">No cost data.</p>}
+        </div>
+      ))}
+    </>
+  )
+}
+
+function Group({ title, list, onOpen }: { title: string; list: Summary[]; onOpen: (name: string) => void }) {
+  return (
+    <div className="in">
+      <h3>
+        {title} ({list.length})
+      </h3>
+      {list.length ? (
+        <div className="list">
+          {list.map((c) => (
+            <Card key={c.change} c={c} onClick={() => onOpen(c.change)} />
+          ))}
+        </div>
+      ) : (
+        <p className="dim">Nothing here now.</p>
+      )}
+    </div>
+  )
+}
+
+export function StationWindow(props: {
+  station: Station
+  changes: Summary[]
+  tickets: string[]
+  onOpen: (name: string) => void
+  onTicket: (id: string) => void
+  tick: number
+}) {
+  const { station, onOpen } = props
+  const s = STATIONS[station]
+  const { costs } = useCosts(props.tick)
+  const here = props.changes.filter((c) => boxOf(c).at === station).sort(bySince)
+  if (station === 'hub')
+    return (
+      <>
+        <Group title="To answer" list={here.filter((c) => boxOf(c).lane === 'answer')} onOpen={onOpen} />
+        <Group title="To merge" list={here.filter((c) => boxOf(c).lane === 'merge')} onOpen={onOpen} />
+        <p className="dim">The ticket that waits longest is first.</p>
+      </>
+    )
+  if (station === 'merged') return <Group title="Merged" list={[...here].sort((a, b) => b.updated.localeCompare(a.updated))} onOpen={onOpen} />
+  const spent = (costs?.all ?? []).filter((r) => s.steps.includes(r.step))
+  return (
+    <>
+      <div className="in">
+        <p>
+          <b>{s.role}.</b>
+        </p>
+        <dl>
+          <dt>Who</dt>
+          <dd>{s.who}</dd>
+          <dt>Reads</dt>
+          <dd>{s.reads}</dd>
+          <dt>Writes</dt>
+          <dd>{s.writes}</dd>
+          {s.sizes && (
+            <>
+              <dt>Sizes</dt>
+              <dd>{s.sizes}</dd>
+            </>
+          )}
+        </dl>
+        {spent.some((r) => r.cost_usd > 0 || r.credits > 0) && <Bars rows={spent} />}
+      </div>
+      {station === 'explorer' ? (
+        <div className="in">
+          <h3>New tickets ({props.tickets.length})</h3>
+          {props.tickets.length === 0 && <p className="dim">No new ticket.</p>}
+          <div className="row tight">
+            {props.tickets.map((t) => (
+              <button key={t} className="b" onClick={() => props.onTicket(t)}>
+                {t}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <Group title="Tickets here" list={here} onOpen={onOpen} />
+      )}
+    </>
+  )
+}
+
+export function StartWindow({ tickets, ticket, actions, onDone }: { tickets: string[]; ticket?: string; actions: Actions; onDone: () => void }) {
+  const [chosen, setChosen] = useState(ticket ?? '')
+  const [repos, setRepos] = useState('')
+  const id = tickets.includes(chosen) ? chosen : (tickets[0] ?? '')
+  if (!id) return <div className="in">No new ticket. Write tickets/T-n.md in the store, or use factory explore.</div>
+  const submit = async () => {
+    const rs = repos.split(',').map((r) => r.trim()).filter(Boolean)
+    if (await actions.run(`ticket:${id}`, '', '/api/start', { ticket: id, repos: rs })) onDone()
+  }
+  return (
+    <div className="in">
+      <div className="row">
+        <select value={id} onChange={(e) => setChosen(e.target.value)} aria-label="Ticket">
+          {tickets.map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+        <input value={repos} onChange={(e) => setRepos(e.target.value)} aria-label="Repos" placeholder="repos, comma-separated (empty: the ticket's Repos: line)" />
+        <button className="b go" disabled={actions.off(`ticket:${id}`, '')} onClick={submit}>
+          Start
+        </button>
+      </div>
+      {!actions.hasToken && <p>Actions are off. Open the link that factory web prints.</p>}
+    </div>
+  )
+}

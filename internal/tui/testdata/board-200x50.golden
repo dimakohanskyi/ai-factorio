@@ -1,0 +1,50 @@
+ dwizard    Home   Board   Docs   Costs   Archive   Stats                                                                                                       ▲ 1 needs you    ⠋ 1 running   ✓ 1 done 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                                    │                                                                                                                                                                   
+  NEEDS YOU ───────────────────── 1 │  delete-a-note                                                                                                                       T-1 · mock · normal · PR #5  
+ ▌ ⚠ delete-a-note               2h │  budget $0.40 of $30   credits 2.5 of 300                                                                                                                         
+ ▌   mock · qa not-verified         │                                                                                                                                                                   
+                                    │   ✓ intake ──── ✓ apply ──── ✓ ci ──── ⚠ qa ──── ○ merge                                                                                                          
+  RUNNING ─────────────────────── 1 │   r1            r1 · 2.5cr   r1        $0.04     you                                                                                                              
+   ⠋ tags                        2m │                                                                                                                                                                   
+     mock, mock-client              │  ┃ Needs you · qa not-verified · 2h ago                                                                                                                           
+     apply · round 2                │  ┃                                                                                                                                                                
+                                    │  ┃ No failed check and no finding, but these items are not proven:                                                                                                
+  DONE TODAY ──────────────────── 1 │  ┃   • Proof step 1: the service did not start (port in use).                                                                                                     
+   ✓ version                     4h │  ┃                                                                                                                                                                
+     mock · PR #1 merged            │  ┃ Accept if you trust it, answer the agent and rerun, or rerun from a step.                                                                                      
+                                    │                                                                                                                                                                   
+                                    │  Output   Events 3   Docs 1   Info                                                                                                                                
+                                    │  ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  
+                                    │  no run of merge--dwizard-mock yet                                                                                                                                
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+                                    │                                                                                                                                                                   
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ A answer   r rerun   o PR   ·   ↑↓ change   ←→ step   t pane   ⏎ log   n new ticket   L explore   ? more                                                             sbx ? · 120 GB free · $0.04 today 

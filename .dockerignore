@@ -1,0 +1,10 @@
+.git
+bin
+web/node_modules
+web/dist
+docs
+*.test
+.env
+.env.*
+factory.yaml
+lab

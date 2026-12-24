@@ -1,0 +1,34 @@
+ dwizard    Home   Board   Docs   Costs   Archive   Stats                       ▲ 1 needs you    ⠋ 1 running   ✓ 1 done 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                        │                                               
+  1 change needs you.  1 running · 1 done today                         │                                               
+                                                                        │                                               
+  TICKETS ───────────────────────────────────────────────────────────── │  MENU ─────────────────────────────────────── 
+   TO DO 1          RUNNING 1        NEEDS YOU 1      DONE 1            │   ▸ New ticket                                
+   ─────────────    ─────────────    ─────────────    ─────────────     │     Explore a repo                            
+   T-9              T-2            ▌ T-1              T-3               │     Docs                                      
+   (no title)       tags           ▌ delete-a-note    version           │     Costs                                     
+                    mock, mock-cli ▌ mock             mock              │     Archive                                   
+   ○ not started    ⠋ apply · r2   ▌ ⚠ qa not-verif   ✓ PR #1 merged    │     Stats                                     
+                    2m             ▌ 2h               $1.60 · 4h        │                                               
+                                                                        │  TODAY ────────────────────────────────────── 
+                                                                        │   spend    $0.04   ━━━━━━━━━━━━━━ $30         
+  ACTIVITY ──────────────────────────────────────────────────────────── │   credits  2.5     ━━━━━━━━━━━━━━ 300         
+   2m    tags             apply--dwizard-mock r2 started                │   disk     120 GB free                        
+   2h    delete-a-note    escalate qa--dwizard-mock not-verified        │                                               
+   2h    delete-a-note    qa--dwizard-mock r1: not-verified: 1 check not│  SANDBOXES ────────────────────────────────── 
+                                                                        │   ○ thinker   unknown                         
+                                                                        │   ● builder   working · tags                  
+                                                                        │   ○ checker   unknown                         
+                                                                        │   ○ lab       unknown                         
+                                                                        │                                               
+                                                                        │                                               
+                                                                        │                                               
+                                                                        │                                               
+                                                                        │                                               
+                                                                        │                                               
+                                                                        │                                               
+                                                                        │                                               
+                                                                        │                                               
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ⏎ open   v accept   n new ticket   tab menu   ↑↓ ticket   ←→ column   ? more         sbx ? · 120 GB free · $0.04 today 

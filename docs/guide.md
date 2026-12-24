@@ -1,0 +1,354 @@
+# Guide
+
+The details behind the [README](../README.md). Why it is built this way: [DECISIONS.md](../DECISIONS.md). The exact formats: [CONTRACTS.md](../CONTRACTS.md).
+
+## The steps and why they exist
+
+```
+ quick   ticket ─► intake ─► preflight ─────────────────────────────► apply* ─► ci ─► gh ─► qa ─► evidence ─► merge
+ normal  ticket ─► intake ─► preflight ─► propose ──────────────────► apply ──► ci ─► gh ─► qa ─► evidence ─► merge
+ large   ticket ─► intake ─► preflight ─► propose ⇄ plan-review ───► apply ──► ci ─► gh ─► qa ─► evidence ─► merge
+                  (copilot)   (script,       (copilot)                (copilot) (scripts)    (copilot) (script) (you)
+                              then you approve)
+ apply* = skill quick (brief, code, PR)    ci = build, lint, test    gh = checks on GitHub    ci, gh or qa fails: back to apply, max 3 rounds, then you
+```
+
+| Step | SDLC stage | Task | Why it exists | quick | normal | large |
+|---|---|---|---|:-:|:-:|:-:|
+| `intake` | requirements | Reads the ticket and the repo, asks questions if unclear, picks build, lint and test (`checks.yaml`). | An unclear ticket costs one cheap agent run here, not a wrong PR later. Every later command needs the checks. | ✓ | ✓ | ✓ |
+| `preflight` | requirements | Runs build and lint on the untouched base branch, then waits for your `approve`. | Intake only reads files, so its checks are a guess. A broken image or command shows before credits go to code. You approve checks that ran. | ✓ | ✓ | ✓ |
+| `propose` | design | Writes `proposal.md`, `design.md`, `tasks.md`. | The builder starts with a clean context and QA needs scenarios to prove. This is the written intent for both. | | ✓ | ✓ |
+| `plan-review` | design review | A second agent checks the plan. It can send it back once. | A wrong plan across several repos or an API change is costly to fix in code. | | | ✓ |
+| `apply` | code | Writes the code and opens the PR. In `quick` it writes a short brief first. | The only step that changes code. All failures come back here. | ✓ | ✓ | ✓ |
+| `ci` | build and test | Runs build, lint and test. | Script, not an agent: free and repeatable. Broken code never reaches a paid review. | ✓ | ✓ | ✓ |
+| `gh-checks` | build and test | Waits for the PR's own checks on GitHub. | They run what `ci` does not, for example integration tests. A red check or a merge conflict goes back to `apply` (D53). | ✓ | ✓ | ✓ |
+| `qa` | review and acceptance | Runs the change against the ticket and scenarios, reviews the diff (scope, size, reuse). | Passing tests do not show the change does what was asked. The writer must not be the judge. | ✓ | ✓ | ✓ |
+| `evidence` | release record | Posts one short PR comment: ready or not, what is proven, what is left for you (D50). | You decide from the PR alone. Script, so it cannot invent results. | ✓ | ✓ | ✓ |
+| `merge` | release | Stops until you merge the PR and `resume`. | A human owns what lands on the base branch. | ✓ | ✓ | ✓ |
+
+Why the flows differ:
+
+- **quick** (small fix): a separate plan costs more than it protects, so `apply` writes a brief and the code in one go.
+- **normal** (ordinary feature): adds `propose`. The plan is not reviewed by an agent; QA checks the result against it.
+- **large** (several repos, schema or API change, big feature): adds `plan-review`, because a plan mistake is the expensive one.
+
+Every flow keeps the same checks after the code: `ci`, `gh-checks`, `qa`, `evidence`, `merge`. Deploy and monitoring are not covered.
+
+### Review a PR that already exists (D46)
+
+```
+ review  ticket ─► pr-intake ─► ci ─► qa ─► verdict: "would approve" / "would not approve" (dry run)
+```
+
+```markdown
+Id: T-9
+Title: Review my-api 117
+Size: review
+PR: OWNER/my-api#117
+```
+
+| Step | Task | Why it exists |
+|---|---|---|
+| `pr-intake` | Reads the PR and Jira, writes the intended behaviour, finds dependent repos in `factory.yaml`, picks the checks. Unclear intent halts. | A review needs an intent from a person, not one guessed from the code. |
+| `ci` | Build, lint, test on the PR head. A failure goes on to the report. | Free, repeatable facts. |
+| `qa` | Runs the behaviour, runs the dependent repos against it, reviews the diff. | A change can pass its own tests and still break a caller. |
+| `verdict` | A script comments the result and the report on the PR. | It refuses on red checks, new commits, forks, your own PR, large or risky diffs. |
+
+**Merged work or a branch** (main before a release): use one `Range:` line in place of `PR:`.
+
+```markdown
+Size: review
+Range: OWNER/my-api v0.1.9..main
+```
+
+It reviews everything between the two refs as one change and posts nothing on GitHub: the verdict ("ready to release" or why not) is in the step log, the findings in `reviews/qa--<repo>.md`.
+
+`factory start T-9`. It never approves or merges: you do that on GitHub. After new commits, `factory resume <change> --from ci`.
+The PR's code runs in the `checker` sandbox, which has your GitHub access: review only people you trust (D46).
+
+## Use it
+
+Statistics: every agent run adds one row (model, step, cost, tokens, verdict) to `.dwizard/stats.db`. `factory stats` prints the cost for each step and compares models; `factory stats import` first reads the old agent logs; the TUI shows the same on tab `5`.
+
+Stores: list them in `.dwizard/stores.yaml` in this repo (git-ignored; `$DWIZARD_HOME` sets another folder) (`stores: {name: /path/to/store}`). `factory tui` without `--store` then asks which one to open and remembers the last choice (`.dwizard/last-store`). `$DWIZARD_STORE` is offered too. Each store has its own sandboxes, named `dwizard-<store folder>-<key>`.
+
+```bash
+go build -o bin/factory ./cmd/factory
+export DWIZARD_STORE=../dwizard-store        # or pass --store
+
+./bin/factory start T-1                       # ticket file: $DWIZARD_STORE/tickets/T-1.md
+./bin/factory status                          # all changes; `status <change>` for one
+./bin/factory approve <change>                # pass the intake gate
+./bin/factory resume <change> [--answer "…"]  # after a halt, an escalation, or your merge
+./bin/factory resume <change> --from apply    # rerun from a step
+./bin/factory stop <change>                   # also stops the running agent step (D40)
+./bin/factory prune                           # free docker space in the sandboxes; after a change it runs by itself and keeps images until the disk is over 70% full (D49)
+./bin/factory accept <change> <step> --why "…"  # count a failing step as pass (your word)
+./bin/factory explore [--new --label ..]      # a conversation with an agent in a sandbox; it writes tickets/<Id>.md, and <Id>-2, <Id>-3 for more tickets (D35, D48). TUI: L list, N new
+./bin/factory lab                             # try experimental skills from lab/<store name>/.github/skills on the store's repos; reports in lab/<store name>/reports (D47). TUI: X
+make tui                                      # opens on Home (0): ticket board, menu, today. 1 board: n ticket, L explore (N new), a approve, A answer,
+                                              #   v accept, r rerun, x stop, o PR, t pane, c checks.yaml, E factory.yaml, F finish (PR merged, or a review), P prune,
+                                              #   R remove sandboxes, ? keys. Footer: sandboxes, free disk, today's cost. factory.yaml theme: auto|dark|light.
+```
+
+Before `start`, `resume`, `approve`, `explore` and `lab`, each repo in `factory.yaml` with `github:` is pulled (`git pull --ff-only`), so agents never plan on old code. It stops if a checkout is not on its `base` branch or the pull fails.
+
+A run stops and waits for you in four cases, each with a macOS notification (and a Telegram message, if `telegram:` is set in `factory.yaml`; also sent: change done, and a step sent back to an earlier one):
+1. **Intake and preflight passed:** read `changes/<c>/intake.md`, then `approve`. Preflight runs build and lint once on the base branch, so the approved checks have run (D44).
+2. **Intake found the ticket unclear:** its questions are in the result; fix the ticket or `resume --answer`.
+3. **Escalation:** rounds or budget used up, a reviewer says `needs-human`, or an agent failed.
+4. **Merge:** review the PR on GitHub, merge it yourself, then `resume`.
+
+A ticket is markdown with `Id:`, `Title:`, `Repos:` lines, then free text with acceptance criteria. An optional `Size:` line picks the flow (D38, D45): `quick` for a small fix, no line for an ordinary feature, `large` for several repos, a schema or API change, or a big feature (adds plan-review). Steps that belong to some flows carry `sizes:` in `pipeline.yaml`; a store's own `pipeline.yaml` must cover all three sizes.
+Add a `## Proof` section to say how you want it proven: QA runs those steps first, as written (D33).
+No per-repo check config: intake finds build, lint, and test in the repo and runs them in Docker (D32).
+
+## Project settings
+
+The factory code holds no project setting. All of it is in the store (D59); `factory.example.yaml` shows each one.
+
+| In the store | What |
+|---|---|
+| `factory.yaml` `mcp:` | MCP servers and the sandboxes that get them. No server is automatic, `office` too. |
+| `factory.yaml` `network:` | Hosts that `thinker`, `builder` or `checker` may reach. It can only allow: GitHub hosts and wildcards are refused. |
+| `factory.yaml` `setup:` | Shell commands for `builder` and `checker` that install the project's tools. The factory installs only `gh` and the agent CLI, no programming language. |
+| `instructions.md` (optional) | Text that the runner puts in the prompt of every pipeline agent. |
+
+- A change in `mcp:`, `network:` or `setup:` needs new sandboxes (`R` in the TUI, or `sbx rm -f`). If you remove the thinker, the explorer conversations in it are deleted. Tickets and results stay in the store.
+- `setup` runs as root, and `instructions.md` goes to every agent. Put no secrets in them.
+
+## Explorer first (D43)
+
+You talk to one agent: the explorer (`factory explore`). It owns the feature, writes the ticket and its
+`## Decisions`, and answers the questions of the headless phases. You are asked only when it cannot answer.
+
+Setup: copy `skillsets/spec-driven/explorer-role.md` to `AGENTS.md` in your store. The explorer reads it first.
+
+### Who talks to whom
+
+The sandboxes never talk to each other. The runner on the host is the only messenger. The store is the mailbox.
+
+```
+ HOST
+ +----------------------------------------------------------------+
+ |  RUNNER (factory process)                                      |
+ |     | sbx exec                    | sbx exec                   |
+ |     v                             v                            |
+ |  +-----------+   +--------------------------+   +-----------+  |
+ |  | builder   |   | thinker                  |   | checker   |  |
+ |  | apply     |   | intake, propose          |   | qa,       |  |
+ |  | (headless)|   | EXPLORER session explore/N|  | review    |  |
+ |  +-----------+   +--------------------------+   +-----------+  |
+ |        \                     |                       /         |
+ |         +-------- /store (changes/ is writable) -----+         |
+ |   changes/<c>/ticket.md  answers.md  consult/<k>.json          |
+ +----------------------------------------------------------------+
+```
+
+### One question, from start to answer
+
+```
+ PHASE (headless)            RUNNER                    EXPLORER
+   |                           |                          |
+   | verdict needs-human /     |                          |
+   | unclear + question        |                          |
+   |-------------------------->|                          |
+   |                           | real question? limits ok?|
+   |                           | explorer for ticket?     |
+   |                           |--- consult prompt ------>|
+   |                           |    (question, ticket,    | reads ticket, answers.md,
+   |                           |     answers.md, repos)   | repo code, project rules
+   |                           |<-- consult/<k>.json -----|
+   |                           |    {"answer": ".."}      |
+   |                           |    or {"ask_human": ".."}|
+   |                           |                          |
+   |      answer:  append to answers.md, notify (quiet), run the unit again
+   |      ask_human or no answer: wait, notify you with the explorer's question
+```
+
+What always goes to you, with no consult: a question of `qa`, a question of `apply` after its work was sent back (D55), budget spent, `max_rounds`, credit cap, agent errors, the merge.
+Limits: 1 consult per unit visit, 3 per change. No explorer session for the ticket: you are asked.
+
+### Your explorer terminal is open or closed
+
+The runner checks the lock of the conversation (`explore/<n>.lock`).
+
+```
+                          lock held? (you have the conversation open)
+                          |no                          |yes
+                          v                            v
+                 resume the explorer              which agent?
+                 session headless                 |claude            |copilot
+                 (same session, the               v                  v
+                 explorer sees the consult)   resume with        own session consult/<n>
+                                              --fork-session     (a copy cannot be made):
+                                              (a copy: your      reads the explorer history
+                                              chat is not        read only, never writes
+                                              touched)           into your open session
+```
+
+- claude: `claude -p --resume <sid> --fork-session`. The copy has the full context of the explorer.
+- copilot: no fork flag. The consult session `consult/<n>/<change>` reads
+  `/home/agent/.copilot/session-state/<sid>/events.jsonl` of the explorer. Its answer is not in your chat.
+  The explorer learns it from `answers.md`.
+
+### Files
+
+```
+ changes/<c>/
+   ticket.md      the ticket, with ## Decisions from the explorer
+   answers.md     every answer, source human or explorer. A rerun never rewrites it.
+   consult/<k>.json   the raw reply of consult k
+   logs/consult-<k>.log
+```
+
+Every phase reads `answers.md`. They stay in the store, not in the PR comment (D50).
+## Web page
+
+`factory web` serves the store in a browser. It reads the same files as the TUI and starts the same
+`factory <verb>` commands for actions, detached, with output in `logs/web-<verb>.log`.
+
+- **The map.** Stations are the steps of the pipeline. The Hub holds the work that waits for you: to answer, or to merge. A done ticket leaves by rocket.
+  A box label is the ticket id. A place shows the longest wait first and counts the rest as `+N`.
+- **Camera.** Mouse wheel: zoom. Drag, `W A S D` or arrows: move. `0`: full view.
+- **Top bar:** the store, the next ticket that needs you, Start ticket, Costs, Board. **Bottom bar:** Needs you, In work, Merged (all done tickets, with search).
+- The map needs WebGL. Without it, the lists and windows still work. The page loads nothing from the internet.
+
+```bash
+make web && make build                        # web/dist needs Node once; go build works without it
+./bin/factory web [--addr 127.0.0.1:7070]     # prints: open http://127.0.0.1:7070/?token=…
+```
+
+- It listens on `127.0.0.1` by default. From another machine, use an SSH tunnel, not `--addr 0.0.0.0`.
+- Every action (POST) needs the token from the printed URL. The page keeps it for the browser tab.
+- Live updates: the page listens on `/api/stream` (server-sent events; the server checks the store every second).
+- Dev: `./bin/factory web` in one terminal, `cd web && npm run dev` in another (Vite proxies `/api`).
+
+### Web page in Docker
+
+The image holds the binary, `pipeline.yaml` and `skillsets/`. You mount the store.
+
+```bash
+make docker                                   # docker build -t dwizard-factory-web .
+docker run --rm -p 127.0.0.1:7070:7070 \
+  -v "$PWD/../dwizard-store:/work/dwizard-store:ro" dwizard-factory-web
+docker logs <container>                       # the line with ?token=…; open it with 127.0.0.1:7070
+```
+
+- The image is a viewer. Actions start `factory <verb>`, which needs `sbx`, `gh` and the agent CLIs on the host,
+  so they do not work in the container. Run them from the host (`./bin/factory` or `make tui`).
+- The store is mounted read-only (`:ro`). The image runs as a non-root user.
+- Publish the port on `127.0.0.1` only: in the container the server listens on all interfaces, so the
+  loopback Host check is off, and only the token protects the actions.
+
+## How a step works
+
+```yaml
+- id: qa                       # pipeline.yaml
+  per: repo                    # once per change, or once per target repo
+  kind: agent                  # agent | cmd | human
+  skill: review
+  agent: claude
+  sandbox: checker
+  done: { result: true }       # result | pr_open | cmd
+  verdict: { pass: next, changes: { back_to: apply, max_rounds: 3 }, needs-human: escalate }
+```
+
+1. The runner writes `changes/<c>/ctx/<step>--<repo>.json` and starts the agent with a short prompt:
+   follow `/skillsets/<set>/skills/<skill>/SKILL.md`, read the ctx, plus the feedback of last round's failures.
+2. The agent writes `changes/<c>/results/<step>--<repo>-r<n>.json`: `verdict`, `summary`, `feedback`.
+   Reviewers also set the PR label `<step>:<verdict>` and one summary comment.
+3. The verdict picks the next move. `changes` sends the work back with the `feedback` text. A verdict the step
+   does not list escalates.
+
+Cmd steps (`preflight`, `ci`, `evidence`) run `run:` with `sh -c` in the builder clone; exit 0 is `pass`.
+Placeholders: `{checks.<name>}`, `{change}`, `{repo}`, `{pr}`, `{base}`, `{github}`.
+
+## Work on skills
+
+Skill sets are mounted read-only and live into every sandbox at `/skillsets`. Save a file, and the next step sees it.
+
+```bash
+./bin/factory try intake --change <c>                 # run one skill as one step, state untouched
+./bin/factory try qa --change <c> --repo dwizard-mock
+./bin/factory ctx <c> dwizard-mock                    # the JSON the agent gets
+```
+
+Every SKILL.md starts by reading the ctx JSON and ends by writing `result_file`. Shared rules live once in
+`shared/conventions.md`; artifact rules and templates in `artifacts/`. To try another method, copy
+`skillsets/spec-driven` to `skillsets/<name>` and set `skillset: <name>` on a step or in `factory.yaml`.
+
+## Sandboxes and agents
+
+| Sandbox | Agent (its image) | Steps | Can |
+|---|---|---|---|
+| `thinker` | copilot | intake, propose, plan-review | read repos, write `changes/`, no GitHub writes |
+| `builder` | copilot | apply, preflight, ci, evidence | own clone per change, push, open PRs |
+| `checker` | copilot | qa | PR clone, comment and label, no push or merge |
+
+One agent per sandbox (D30): sbx logs an agent in only inside its own image. `pipeline.yaml` is checked against it.
+Built on first use (about 5 minutes each), then reused. They hold no programming language until the store's `setup:` installs one. Agents run without permission prompts
+(`--dangerously-skip-permissions`, `--yolo`): the sandbox is the boundary.
+
+## Budgets
+
+Per step: `claude --max-budget-usd`, `copilot --max-ai-credits` (minimum 30), and a timeout. Per change: the runner
+sums cost in `state.json` and escalates past `budget.change_usd` / `budget.change_credits`. Set in `factory.yaml`.
+
+## Change folder
+
+`dwizard-store/changes/<change>/` holds everything about one change: `ticket.md`, `intake.md`, `proposal.md`,
+`design.md`, `tasks.md` (one `## <repo>` section per repo), `reviews/`, `results/`, `ctx/`, `logs/`,
+`state.json`, `events.jsonl`. Nothing about a change lives anywhere else.
+
+## Folders
+
+```
+pr-projects/
+  dwizard-factory/       this repo: runner, CLI, TUI, pipeline, skill sets
+  dwizard-store/         tickets/ and changes/ (one folder per change), factory.yaml
+  dwizard-mock/          mock Go service, private GitHub repo, the factory's test target
+  dwizard-mock-client/   mock Go client of it, for changes across two repos
+```
+
+| Path | What |
+|---|---|
+| `pipeline.yaml` | The steps, in order. Add or change a step here, never in Go. |
+| `factory.example.yaml` | Store config with comments: repos, checks, budgets, agents. The real one is `dwizard-store/factory.yaml`. |
+| `skillsets/spec-driven/` | The skill set: `skills/<name>/SKILL.md`, `artifacts/` (rules + templates), `shared/` (writing style, conventions). |
+| `cmd/factory/` | The CLI. |
+| `internal/config` | Loads and checks `factory.yaml` and `pipeline.yaml`. |
+| `internal/run` | The runner: steps, done checks, the fix loop, gates, budgets, state. |
+| `internal/ctx` | The ctx JSON each agent reads first. |
+| `internal/sandbox` | sbx sandboxes, agent command lines, cost parsing. See [sandbox/README.md](../sandbox/README.md). |
+| `internal/tui` | `factory tui`. |
+
+## Tests
+
+```bash
+go build ./... && go vet ./... && go test ./...           # fake agents, no sbx
+DWIZARD_SMOKE=1 go test ./internal/sandbox -run Smoke -v -timeout 30m   # one throwaway sandbox
+go test ./internal/tui -update                            # rewrite the TUI golden files
+```
+
+## Known limits
+
+- One GitHub token reaches all three sandboxes; the thinker and checker are limited by network rules only.
+- The checker can still merge through GraphQL (needed for comments and labels).
+- The checker can write all of `changes/`, not only `results/` (sbx mounts folders, not globs).
+- At most `qa_slots` QA steps (default 2) run at once on the Mac, all stores together. The others wait, in no fixed order (D56). `factory try` does not wait.
+- Per-repo steps run repo after repo, not in parallel. `factory stop` kills a running agent step; a cmd step (preflight, ci) runs to its end.
+- Plan-review runs on the same agent as propose (copilot), with its own `model:` in `pipeline.yaml`.
+- Not in v1: deploy and monitoring, auto-merge.
+
+## More pictures
+
+The terminal in the light theme (`theme: light`), and the older web board (`#board`):
+
+![Terminal, light theme](screenshots/tui-home-light.png)
+
+![Web home](screenshots/web-home-dark.png)
+
+![Web board, dark](screenshots/web-board-dark.png)
+
+![Web board, light](screenshots/web-board-light.png)

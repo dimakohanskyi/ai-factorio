@@ -1,0 +1,309 @@
+// Command factory drives dwizard-factory. Contract: CONTRACTS.md section 10.
+package main
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	"dwizard-factory/internal/config"
+	"dwizard-factory/internal/run"
+	"dwizard-factory/internal/sandbox"
+	"dwizard-factory/internal/tui"
+	"dwizard-factory/internal/web"
+)
+
+const usage = `usage:
+  factory stats [import]   cost and model statistics of all stores; import reads the old agent logs
+  factory start <ticket-id> [--change <name>] [--repos a,b]
+  factory status [<change>]
+  factory approve <change> [--note ..]
+  factory resume <change> [--from <step>] [--answer ..]
+  factory stop <change>
+  factory finish <change> --why ..  mark it done now, for example when its PR is merged
+  factory accept <change> <step> --why ..
+  factory ctx <change> [<repo>]
+  factory try <skill> --change <c> [--repo r]
+  factory explore [--new [--label ..]] [--session <n>]
+  factory lab                      try experimental skills (lab/<store>/) on this store's repos, in their own sandbox
+  factory prune                    free docker space in this store's sandboxes (also runs when a change is done)
+  factory tui
+  factory web [--addr 127.0.0.1:7070]   local web page over the store
+global flags (any position): --store <path>  --mode <name>  --pipeline <path>  --fake-agent`
+
+func main() {
+	if err := run1(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "factory:", err)
+		os.Exit(1)
+	}
+}
+
+func run1(args []string) error {
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		return fmt.Errorf("the command comes first\n%s", usage)
+	}
+	cmd := args[0]
+	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
+	store := fs.String("store", "", "store folder (default $DWIZARD_STORE, else ../dwizard-store)")
+	pipeline := fs.String("pipeline", "", "pipeline.yaml (default: the one in the factory source tree)")
+	mode := fs.String("mode", "", "mode from factory.yaml modes: (default $DWIZARD_MODE, else mode: in the file)")
+	fake := fs.Bool("fake-agent", false, "write canned results instead of running agents")
+	change := fs.String("change", "", "change name")
+	repos := fs.String("repos", "", "comma-separated target repos")
+	repo := fs.String("repo", "", "target repo")
+	note := fs.String("note", "", "note for the next agent step")
+	from := fs.String("from", "", "restart at this step")
+	answer := fs.String("answer", "", "answer for the next agent step")
+	why := fs.String("why", "", "why you accept a failing step as pass")
+	fresh := fs.Bool("new", false, "explore: start a new conversation")
+	label := fs.String("label", "", "explore: topic of a new conversation")
+	addr := fs.String("addr", "127.0.0.1:7070", "web: listen address")
+	session := fs.Int("session", 0, "explore: resume this conversation (default: the latest)")
+	pos, err := parseAnywhere(fs, args[1:])
+	if err != nil {
+		return err
+	}
+	arg := func(i int) string {
+		if i < len(pos) {
+			return pos[i]
+		}
+		return ""
+	}
+
+	if cmd == "tui" && *store == "" {
+		// several configured stores (.dwizard/stores.yaml): ask which project the board opens
+		s, err := chooseStore()
+		if err != nil {
+			return err
+		}
+		*store = s
+	}
+	asked := *store // --store as typed, before the defaults
+	if *store == "" {
+		*store = os.Getenv("DWIZARD_STORE")
+	}
+	if *store == "" {
+		*store = "../dwizard-store"
+	}
+	if *pipeline == "" {
+		*pipeline = defaultPipeline()
+		if sp := filepath.Join(*store, "pipeline.yaml"); fileExists(sp) { // a store can have its own pipeline, e.g. another agent per sandbox
+			*pipeline = sp
+		}
+	}
+	if cmd == "stats" { // before the store loads: the database holds all stores
+		return showStats(asked, arg(0))
+	}
+	m := *mode
+	name := arg(0) // the change a command works on keeps the mode it started in: its sandboxes and sessions belong to that mode
+	if cmd == "try" {
+		name = *change
+	}
+	if name != "" && cmd != "start" && cmd != "explore" {
+		if sm := run.SavedMode(*store, name); sm != "" {
+			m = sm
+		}
+	}
+	if cmd == "tui" && m == "" && os.Getenv("DWIZARD_MODE") == "" {
+		m = config.LastMode(*store)
+	}
+	f, err := config.LoadFactoryMode(*store, m)
+	if err != nil {
+		return err
+	}
+	for key, sb := range f.Sandboxes { // before the pipeline: its check reads the sandbox agents
+		if err := sandbox.Configure(key, sb.Agent, sb.CPUs, sb.Memory); err != nil {
+			return fmt.Errorf("factory.yaml: %w", err)
+		}
+	}
+	p, err := config.LoadPipeline(*pipeline)
+	if err != nil {
+		return err
+	}
+	sandbox.NamePrefix = sandbox.PrefixFor(f.Dir, f.ModeName) // one set of sandboxes per store: their mounts are fixed at creation
+	sandbox.Host.Store, sandbox.Host.Skillsets = f.Dir, f.Skillsets
+	sandbox.Host.MCP, sandbox.Host.Network, sandbox.Host.Setup = f.MCP, f.Network, f.Setup
+	sandbox.Host.Repos = map[string]sandbox.Repo{}
+	for name, rp := range f.Repos {
+		path := rp.Path
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(f.Dir, path)
+		}
+		sandbox.Host.Repos[name] = sandbox.Repo{Path: path, GitHub: rp.GitHub, Base: rp.Base}
+	}
+	r := run.New(f, p, run.DefaultHooks(*fake, f))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+
+	switch cmd { // planning and explore agents read the local checkouts, so bring them up to date first
+	case "start", "resume", "approve", "explore", "lab":
+		if !*fake {
+			if err := syncRepos(ctx, sandbox.Host.Repos); err != nil {
+				return err
+			}
+		}
+	}
+
+	need := func(what string) error {
+		if arg(0) == "" {
+			return fmt.Errorf("%s: missing <%s>\n%s", cmd, what, usage)
+		}
+		return nil
+	}
+	switch cmd {
+	case "start":
+		if err := need("ticket-id"); err != nil {
+			return err
+		}
+		var rs []string
+		if *repos != "" {
+			rs = strings.Split(*repos, ",")
+		}
+		return r.Start(ctx, arg(0), *change, rs)
+	case "status":
+		s, err := r.Status(arg(0))
+		fmt.Print(s)
+		return err
+	case "approve":
+		if err := need("change"); err != nil {
+			return err
+		}
+		return r.Approve(ctx, arg(0), *note)
+	case "resume":
+		if err := need("change"); err != nil {
+			return err
+		}
+		return r.Resume(ctx, arg(0), *from, *answer)
+	case "stop":
+		if err := need("change"); err != nil {
+			return err
+		}
+		return r.Stop(arg(0))
+	case "finish":
+		if err := need("change"); err != nil {
+			return err
+		}
+		return r.Finish(ctx, arg(0), *why)
+	case "accept":
+		if arg(1) == "" {
+			return fmt.Errorf("accept: missing <change> <step>\n%s", usage)
+		}
+		return r.Accept(ctx, arg(0), arg(1), *why)
+	case "ctx":
+		if err := need("change"); err != nil {
+			return err
+		}
+		b, err := r.Ctx(arg(0), arg(1))
+		if err == nil {
+			fmt.Println(string(b))
+		}
+		return err
+	case "try":
+		if err := need("skill"); err != nil {
+			return err
+		}
+		if *change == "" {
+			return fmt.Errorf("try: --change is required")
+		}
+		res, err := r.Try(ctx, arg(0), *change, *repo)
+		if err != nil {
+			return err
+		}
+		b, _ := json.MarshalIndent(res, "", "  ")
+		fmt.Println(string(b))
+		return nil
+	case "explore":
+		// interactive: an agent in the thinker sandbox talks with you and writes tickets/<Id>.md (D35)
+		return sandbox.RunExplore(ctx, sandbox.ExploreOpts{Model: f.Agents[sandbox.BoxAgent("thinker")].Model, Label: *label, New: *fresh, Session: *session})
+	case "lab":
+		return sandbox.RunLab(ctx, labDir(f.Dir), f.Agents[sandbox.BoxAgent("lab")].Model)
+	case "prune":
+		return sandbox.Prune(ctx, os.Stdout)
+	case "tui", "web":
+		exe, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		cli := []string{exe, "--store", f.Dir, "--pipeline", *pipeline}
+		if f.ModeName != "" {
+			cli = append(cli, "--mode", f.ModeName)
+		}
+		if *fake {
+			cli = append(cli, "--fake-agent")
+		}
+		if cmd == "web" {
+			return web.Run(f, p, cli, *addr)
+		}
+		return tui.Run(f, p, cli)
+	}
+	return fmt.Errorf("unknown command %q\n%s", cmd, usage)
+}
+
+// syncRepos fast-forwards each checkout that has a GitHub repo to origin/<base>. It never merges or rebases.
+func syncRepos(ctx context.Context, repos map[string]sandbox.Repo) error {
+	for name, r := range repos {
+		if r.GitHub == "" {
+			continue
+		}
+		base := cmp.Or(r.Base, "main")
+		git := func(args ...string) (string, error) {
+			c := exec.CommandContext(ctx, "git", append([]string{"-C", r.Path}, args...)...)
+			c.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0") // fail, never hang on a password prompt
+			out, err := c.CombinedOutput()
+			if err != nil {
+				err = fmt.Errorf("sync %s: git %s: %w: %s", name, args[0], err, out)
+			}
+			return strings.TrimSpace(string(out)), err
+		}
+		branch, err := git("branch", "--show-current")
+		if err != nil {
+			return err
+		}
+		if branch != base { // a pull here would move another branch
+			return fmt.Errorf("sync %s: checkout %s is on %q, not %q", name, r.Path, branch, base)
+		}
+		if _, err := git("pull", "-q", "--ff-only", "origin", base); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// parseAnywhere lets flags come before, between or after positional args.
+func parseAnywhere(fs *flag.FlagSet, args []string) ([]string, error) {
+	var pos []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		if fs.NArg() == 0 {
+			return pos, nil
+		}
+		pos = append(pos, fs.Arg(0))
+		args = fs.Args()[1:]
+	}
+}
+
+func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
+
+// labDir is lab/<store folder name>/ next to pipeline.yaml in the factory source tree, whatever --pipeline says.
+// It is outside the store, because pipeline agents can read the store.
+// ponytail: two store folders with the same name share a lab; add a path hash if that occurs.
+func labDir(store string) string {
+	return filepath.Join(filepath.Dir(defaultPipeline()), "lab", filepath.Base(store))
+}
+
+// defaultPipeline is pipeline.yaml at the root of the source tree this binary was built from.
+// ponytail: works for `go run` / `go build` on this machine; pass --pipeline for a moved binary.
+func defaultPipeline() string {
+	_, file, _, _ := runtime.Caller(0)
+	return filepath.Join(filepath.Dir(file), "..", "..", "pipeline.yaml")
+}

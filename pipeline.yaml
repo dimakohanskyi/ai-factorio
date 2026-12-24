@@ -1,0 +1,252 @@
+# dwizard-factory pipeline. Contract: CONTRACTS.md section 3. Decisions: D6, D11, D22, D25.
+# Steps run in order. A `parallel:` entry runs its steps at once.
+# To add a step, edit this file only (D22).
+# `sizes: [...]` on a step limits it to those flows; no `sizes` = all writing flows, not review (D38, D45, D46).
+# A ticket picks its flow with a `Size: quick|large|review` line; no line = normal.
+#
+# Agents and models are not set here. A step runs the agent of its sandbox, and the model comes from
+# the active mode in factory.yaml (modes.<name>.models: step id -> model, else the agent's model).
+version: 1
+steps:
+  # ---- Stage 1: requirements -------------------------------------------
+  # Diagram: "Intake quality gate". Incomplete or unclear ticket: halt with
+  # questions. A clear ticket waits for `factory approve` at the preflight step below (D13, D44).
+  - id: intake
+    stage: requirements
+    per: change
+    kind: agent
+    skill: intake
+    sandbox: thinker
+    gate: auto
+    done: { result: true }
+    verdict:
+      pass: next
+      unclear: halt
+
+  # Preflight (D44): intake only reads files, so its checks.yaml (image, setup, tool versions) is a
+  # guess. Run build and lint once on the untouched base branch, before any credits go to apply.
+  # The same commands run again, with test, in the ci step.
+  # A failure goes back to intake with the log (one round), then to the human. test is left out: too slow.
+  # The approve gate is here, so you approve checks that ran. The check image is cached for later rounds.
+  - id: preflight
+    stage: requirements
+    per: repo
+    kind: cmd
+    run: "{checks.build} && {checks.lint}"
+    sandbox: builder
+    gate: approve
+    done: { cmd: true }
+    on_fail: { back_to: intake, max_rounds: 1 }
+
+  # Diagram: "Spec for AI agents" (acceptance criteria, contracts, edge cases).
+  # Writes proposal.md, design.md, tasks.md (one `## <repo>` section per repo).
+  - id: propose
+    sizes: [normal, large]
+    stage: requirements
+    per: change
+    kind: agent
+    skill: propose
+    sandbox: thinker
+    gate: auto
+    done: { result: true }
+    verdict:
+      pass: next
+
+  # Diagram: verification "plan check" run before any code (D25): the spec is
+  # checked before the builder spends money on it. Large changes only, one send-back (D45).
+  - id: plan-review
+    sizes: [large]
+    stage: requirements
+    per: change
+    kind: agent
+    skill: plan-review
+    sandbox: thinker
+    gate: auto
+    done: { result: true }
+    verdict:
+      pass: next
+      changes: { back_to: propose, max_rounds: 1 }
+      needs-human: escalate
+
+  # ---- Stage 2: writing code -------------------------------------------
+  # Diagram: "Builder agent". Clean context = a fresh session per round;
+  # model routing = `agent`/`model` here; iteration limit = max_rounds on the
+  # steps that send work back; budget limits = factory.yaml agents + budget.
+  - id: apply
+    sizes: [normal, large]
+    stage: code
+    per: repo
+    kind: agent
+    skill: apply
+    sandbox: builder
+    gate: auto
+    done: { result: true }   # not pr_open: the PR exists from round 1, so pr_open is true too early in later rounds
+    ask: human-on-rework     # blocked after a check sent it back: the person decides, not the explorer (D55)
+    verdict:
+      pass: next
+      changes: { back_to: apply, max_rounds: 3 }   # tasks left: go on in a new round (D54)
+      not-verified: next                           # code done, proof missing: ci and qa try to prove it
+      needs-human: escalate
+
+  # Quick flow (D38): one step writes the brief, the code and the PR. Same id as apply so the
+  # ci and qa steps send work back to it with `back_to: apply`.
+  - id: apply
+    sizes: [quick]
+    stage: code
+    per: repo
+    kind: agent
+    skill: quick
+    sandbox: builder
+    gate: auto
+    done: { result: true }
+    ask: human-on-rework
+    verdict:
+      pass: next
+      changes: { back_to: apply, max_rounds: 3 }
+      not-verified: next
+      unclear: halt
+      needs-human: escalate
+
+  # ---- Stage 3: verification -------------------------------------------
+  # Cheap checks first (D25). Any failure goes back to apply with the error text.
+  # One step, one command after another: two checks never touch the same clone at once (D45).
+  - id: ci
+    stage: verify
+    per: repo
+    kind: cmd
+    run: "{checks.build} && {checks.lint} && {checks.test}"
+    sandbox: builder
+    done: { cmd: true }
+    on_fail: { back_to: apply, max_rounds: 3 }
+
+  # The checks of the repo itself on GitHub (integration tests, schema, ...), which ci does not run (D53).
+  # Red code check or merge conflict: back to apply with the log. Policy checks and repos with no checks go on.
+  # Exit 75 (time limit, GitHub error): needs-human, so no credits go to a builder that cannot fix it.
+  - id: gh-checks
+    stage: verify
+    per: repo
+    kind: cmd
+    run: sh /skillsets/spec-driven/scripts/gh-checks.sh '{github}' '{pr}'
+    sandbox: builder
+    done: { cmd: true }
+    ask: human
+    on_fail: { back_to: apply, max_rounds: 3 }
+
+  # Diagram: "Automated UAT". Runs the change against the intent (ticket, proposal scenarios) and
+  # reviews the diff. Sets PR label qa:<verdict>.
+  # not-verified = no FAIL and no finding, only checks it could not run (no live DB, no
+  # dedicated sandbox). A rerun cannot change that, so go on: the evidence comment lists them
+  # on the PR for the human to prove.
+  - id: qa
+    stage: verify
+    per: repo
+    kind: agent
+    skill: review
+    sandbox: checker
+    queue: true   # each QA starts its own databases: at most qa_slots at once on this Mac (D56)
+    gate: auto
+    done: { result: true }
+    ask: human   # QA against the ticket: the explorer wrote the ticket, so the person decides (D55)
+    verdict:
+      pass: next
+      changes: { back_to: apply, max_rounds: 3 }
+      needs-human: escalate
+      not-verified: next
+
+  # ---- Stage 4 (diagram numbering): evidence bundle + PR ------------------
+
+  # Diagram: "Evidence bundle + PR". The one PR comment of a change (D31, D50): ready or not, what is proven,
+  # what is left for the human. A script, not an agent: it copies the QA report, so it is free and cannot invent
+  # results. Full reports stay in the store (reviews/). Runs only after every check passed.
+  - id: evidence
+    stage: evidence
+    per: repo
+    kind: cmd
+    sandbox: builder
+    run: sh /skillsets/spec-driven/scripts/evidence.sh '{github}' '{pr}' '/store/changes/{change}' '{repo}'
+    done: { cmd: true }
+    on_fail: escalate
+
+  # A human reads the PR and merges it (D11). The runner stops here until
+  # `factory resume`.
+  - id: merge
+    stage: evidence
+    per: repo
+    kind: human
+    gate: human
+
+  # ---- Review flow: a PR that already exists (D46) -----------------------
+  # Opt-in: only steps with `sizes: [review]` run in it. Ticket: `Size: review` and `PR: owner/repo#n`,
+  # or `Range: owner/repo base..head` for commits without a PR.
+  # Dry run: it says if it would approve. It never approves and never merges.
+  - id: pr-intake
+    sizes: [review]
+    stage: requirements
+    per: change
+    kind: agent
+    skill: pr-intake
+    sandbox: thinker
+    gate: auto
+    done: { result: true }
+    verdict:
+      pass: next
+      unclear: halt
+
+  # A red check does not stop the review: qa compares with the base branch, the verdict says no.
+  - id: ci
+    sizes: [review]
+    stage: verify
+    per: repo
+    kind: cmd
+    run: "{checks.build} && {checks.lint} && {checks.test}"
+    sandbox: checker
+    done: { cmd: true }
+    on_fail: next
+
+  - id: qa
+    sizes: [review]
+    stage: verify
+    per: repo
+    kind: agent
+    skill: review
+    sandbox: checker
+    queue: true   # each QA starts its own databases: at most qa_slots at once on this Mac (D56)
+    gate: auto
+    done: { result: true }
+    verdict:
+      pass: next
+      changes: next
+      needs-human: next
+      not-verified: next
+
+  # A script, not an agent, in builder: no code of the PR runs there. Comments the result on the PR.
+  # Exit 1 = would not approve. After new commits: `factory resume <change> --from ci`.
+  - id: verdict
+    sizes: [review]
+    stage: evidence
+    per: repo
+    kind: cmd
+    sandbox: builder
+    run: sh /skillsets/spec-driven/scripts/verdict.sh '{github}' '{pr}' '{sha}' '/store/changes/{change}' '{repo}'
+    done: { cmd: true }
+    on_fail: escalate
+
+  # ---- Stage 5 (diagram): deploy and monitor. Not in v1 (D11). ------------
+  # - id: deploy
+  #   stage: deploy
+  #   per: repo
+  #   kind: cmd
+  #   run: "{checks.deploy}"          # canary rollout
+  #   sandbox: builder
+  #   done: { cmd: true }
+  #   on_fail: escalate
+  # - id: monitor
+  #   stage: deploy
+  #   per: repo
+  #   kind: agent
+  #   skill: monitor                  # reads telemetry, rollback on regression
+  #   sandbox: checker   # the agent is the one of the sandbox
+  #   done: { result: true }
+  #   verdict: { pass: next, changes: escalate }
+  # - auto-merge for low-risk changes: a verdict on a risk step, later.
+  # Kaizen loop (update rules, skills, gates from past runs): not in v1 (D21).
