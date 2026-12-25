@@ -1,9 +1,10 @@
-// The window of one change: question and actions, facts, route, runs, criteria, documents, events, credits.
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+// The window of one change, in tabs: summary (question and actions first), steps with their runs, files, activity.
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { enc, getJSON, getText, type Detail, type Run } from './api'
 import { agentLines } from './Board'
 import { Bars } from './Windows'
-import { age, changePath, dur, num, stateText, stepName, usd, type Actions } from './ui'
+import { age, changePath, dur, num, stepName, usd, type Actions } from './ui'
+import './ticket.css'
 
 const runKey = (r: Run) => `${r.step}|${r.repo}|${r.round}`
 /** How long a run took. 0 when there is nothing to show: it waits for a slot, or you accepted it. */
@@ -21,13 +22,16 @@ const cellWord = (r: Run) =>
     : 'stopped'
 const cellClass = (r: Run) =>
   r.queued || r.state === 'stopped' ? 'halted' : r.state === 'running' ? 'now' : r.state === 'fail' ? 'fail' : r.state === 'accepted' ? 'accepted' : ''
+const TABS = { summary: 'Summary', steps: 'Steps', files: 'Files', activity: 'Activity' }
+export type TicketTab = keyof typeof TABS
 const docPath = (change: string, file: string) => `${changePath(change)}/docs/${file.split('/').map(enc).join('/')}`
 
-export function Ticket({ name, tick, actions }: { name: string; tick: number; actions: Actions }) {
+export function Ticket({ name, tick, actions, tab, onTab }: { name: string; tick: number; actions: Actions; tab: TicketTab; onTab: (t: TicketTab) => void }) {
   const [d, setD] = useState<Detail | null>(null)
   const [error, setError] = useState('')
   const [files, setFiles] = useState<string[]>([])
-  const [picked, setPicked] = useState<string | null>(null) // null: follow the newest run
+  const [picked, setPicked] = useState<string | null>(null) // null: follow the running run; '': all closed
+  const ran = useRef(false) // a followed run stays open when it ends
   useEffect(() => {
     let old = false
     getJSON<Detail>(changePath(name))
@@ -41,63 +45,93 @@ export function Ticket({ name, tick, actions }: { name: string; tick: number; ac
     }
   }, [name, tick])
 
-  if (!d) return <div className="in full">{error ? `Cannot load this change: ${error}` : 'Loading…'}</div>
+  if (!d) return <div className="in">{error ? `Cannot load this change: ${error}` : 'Loading…'}</div>
 
   const runs = d.runs ?? []
-  const run = runs.find((r) => runKey(r) === picked) ?? [...runs].reverse().find((r) => r.state === 'running') ?? runs.at(-1)
+  const running = [...runs].reverse().find((r) => r.state === 'running')
+  ran.current ||= !!running
+  const open = picked === null ? (running ?? (ran.current ? runs.at(-1) : undefined)) : runs.find((r) => runKey(r) === picked)
   const total = runs.reduce((a, r) => a + time(r), 0)
   const doc = d.doc
   const qa = new Map(runs.filter((r) => r.step === 'qa' && r.summary).map((r) => [r.repo, r]))
   const reports = files.filter((f) => /^reviews\/qa.*\.md$/.test(f))
+  const size = d.size || 'normal'
+  const repairs = (d.laps ?? 1) - 1
+  const panel = (k: TicketTab) => ({ role: 'tabpanel', id: `tk-${k}`, 'aria-labelledby': `tk-tab-${k}`, className: 'panel', tabIndex: 0, hidden: k !== tab })
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const keys = Object.keys(TABS) as TicketTab[]
+    const at = keys.indexOf(tab)
+    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: keys.length - 1 }[e.key]
+    if (to === undefined) return
+    e.preventDefault()
+    e.stopPropagation() // the window uses the arrows for the other tickets
+    const k = keys[(to + keys.length) % keys.length]
+    onTab(k)
+    e.currentTarget.querySelector<HTMLElement>(`#tk-tab-${k}`)?.focus()
+  }
 
+  // every panel stays in the page: the typed answer and the open document stay
   return (
     <>
-      <Ask d={d} actions={actions} />
-      {error && <div className="in full bad">The data is old: {error}</div>}
-
-      <div className="in full">
-        {doc?.goal && <p className="text">{doc.goal}</p>}
-        <div className="facts">
-          <Fact k="Now" v={stateText(d)} />
-          <Fact k="Size" v={d.size || 'normal'} />
-          <Fact k="Repos" v={d.repos.join(', ')} />
-          {total > 0 && <Fact k="Time in steps" v={dur(total)} />}
-          {d.cost_usd > 0 && <Fact k="Cost" v={usd(d.cost_usd)} />}
-          {d.credits > 0 && <Fact k="Credits" v={num(d.credits)} />}
-          {(d.laps ?? 1) > 1 && <Fact k="Repair rounds" v={String(d.laps - 1)} />}
-          {d.prs.length > 0 && <Fact k="Pull request" v={d.prs.map((u) => <PR key={u} url={u} many={d.prs.length > 1} />)} />}
-        </div>
+      {error && <div className="in bad">The data is old: {error}</div>}
+      <div className="tabs" role="tablist" aria-label="Parts of the ticket" onKeyDown={onKey}>
+        {(Object.keys(TABS) as TicketTab[]).map((k) => (
+          <button key={k} id={`tk-tab-${k}`} role="tab" aria-selected={k === tab} aria-controls={`tk-${k}`} tabIndex={k === tab ? 0 : -1} onClick={() => onTab(k)}>
+            {TABS[k]}
+          </button>
+        ))}
       </div>
 
-      {runs.length > 0 && <Route d={d} run={run} onPick={setPicked} />}
-
-      <div className="stack">
-        {run ? <RunPanel change={d.change} run={run} runs={runs} onPick={setPicked} tick={tick} /> : <div className="in">No step has run yet.</div>}
+      <div {...panel('summary')}>
+        <Ask d={d} actions={actions}>
+          {doc?.goal && <p className="text">{doc.goal}</p>}
+          <p className="meta">
+            <span>{size[0].toUpperCase() + size.slice(1)}</span>
+            <span>{d.repos.join(', ')}</span>
+            {total > 0 && <span>{dur(total)} in steps</span>}
+            {d.cost_usd > 0 && <span>{usd(d.cost_usd)}</span>}
+            {d.credits > 0 && <span>{num(d.credits)} credits</span>}
+            {repairs > 0 && <span>{repairs} {repairs > 1 ? 'repair rounds' : 'repair round'}</span>}
+            {d.prs.map((u) => (
+              <span key={u}>
+                PR <PR url={u} many={d.prs.length > 1} />
+              </span>
+            ))}
+          </p>
+          <div>
+            <h3>Acceptance criteria</h3>
+            {doc?.criteria?.length ? (
+              <ul>
+                {doc.criteria.map((c, i) => (
+                  <li key={i}>{c}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="dim">The ticket has no list of criteria.</p>
+            )}
+            {[...qa.values()].map((r) => (
+              <p key={r.repo}>
+                <b>QA{r.repo && d.repos.length > 1 ? ` (${r.repo})` : ''}:</b> {r.summary}
+              </p>
+            ))}
+          </div>
+        </Ask>
       </div>
 
-      <div className="stack">
-        <div className="in">
-          <h3>Acceptance criteria</h3>
-          {doc?.criteria?.length ? (
-            <ul>
-              {doc.criteria.map((c, i) => (
-                <li key={i}>{c}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="dim">The ticket has no list of criteria.</p>
-          )}
-          {[...qa.values()].map((r) => (
-            <p key={r.repo}>
-              <b>QA{r.repo && d.repos.length > 1 ? ` (${r.repo})` : ''}:</b> {r.summary}
-            </p>
-          ))}
-          {reports.map((f) => (
-            <Report key={f} change={d.change} file={f} tick={tick} />
-          ))}
-        </div>
+      <div {...panel('steps')}>
+        {runs.length === 0 && <p className="dim">No step has run yet.</p>}
+        <Steps d={d} open={open} onPick={setPicked} tick={tick} active={tab === 'steps'} />
+      </div>
+
+      <div {...panel('files')}>
         <Docs change={d.change} files={files} tick={tick} />
-        <div className="in">
+        {reports.map((f) => (
+          <Report key={f} change={d.change} file={f} tick={tick} />
+        ))}
+      </div>
+
+      <div {...panel('activity')}>
+        <div>
           <h3>Events</h3>
           <ul className="events">
             {[...(d.events ?? [])].reverse().map((e, i) => (
@@ -130,19 +164,10 @@ function Spent({ d }: { d: Detail }) {
   }
   rows.push({ step: 'Other', cost_usd: rest(d.cost_usd, 'cost_usd'), credits: rest(d.credits, 'credits'), rework_usd: 0, rework_credits: 0 })
   return (
-    <div className="in">
+    <div>
       <h3>Cost by step</h3>
       <Bars rows={rows} />
     </div>
-  )
-}
-
-function Fact({ k, v }: { k: string; v: ReactNode }) {
-  return (
-    <span>
-      <b>{v}</b>
-      {k}
-    </span>
   )
 }
 
@@ -152,13 +177,13 @@ const prName = (url: string, many: boolean) => `${many ? `${url.split('/').at(-3
 function PR({ url, many }: { url: string; many: boolean }) {
   return (
     <a href={url} target="_blank" rel="noreferrer">
-      {prName(url, many)}{' '}
+      {prName(url, many)}
     </a>
   )
 }
 
-/** The question of a waiting change and every action that is possible now. */
-function Ask({ d, actions }: { d: Detail; actions: Actions }) {
+/** The question of a waiting change and every action that is possible now. The rare ones are below the content, closed. */
+function Ask({ d, actions, children }: { d: Detail; actions: Actions; children: ReactNode }) {
   const [text, setText] = useState('')
   const [from, setFrom] = useState('')
   const [accept, setAccept] = useState('')
@@ -167,8 +192,6 @@ function Ask({ d, actions }: { d: Detail; actions: Actions }) {
   const atCursor = d.steps.find((s) => s.unit === d.cursor)
   const stopped = d.status === 'stopped' || (d.status === 'waiting' && waiting !== 'approve')
   const canAccept = (waiting === 'escalate' || waiting === 'halt') && failed.length > 0
-  if (d.status === 'done') return null
-
   const sig = `${d.status}|${d.waiting}|${d.cursor}|${d.updated}`
   const off = actions.off(d.change, sig)
   const send = async (verb: string, body: object = {}) => {
@@ -178,7 +201,7 @@ function Ask({ d, actions }: { d: Detail; actions: Actions }) {
   const acceptStep = failed.some((s) => s.id === accept) ? accept : (failed[0]?.id ?? '')
 
   const [title, why] =
-    d.status === 'running' ? ['', '']
+    d.status === 'running' || d.status === 'done' ? ['', '']
       : d.status === 'stopped' ? ['This change is stopped. What now?', d.reason]
       : waiting === 'approve' ? ['Is this ready to go on?', d.reason]
       : waiting === 'human' ? ['The PR waits for you. Did you merge it on GitHub?', d.reason]
@@ -186,9 +209,9 @@ function Ask({ d, actions }: { d: Detail; actions: Actions }) {
       : ['The factory stopped here. What now?', d.reason]
 
   return (
-    <div className={title ? 'in ask full' : 'in full'}>
+    <>
       {title && (
-        <>
+        <div className="in ask">
           <h3>{title}</h3>
           <p className="text">{why}</p>
           {atCursor?.detail && !d.reason?.includes(atCursor.detail.slice(0, 80)) && <p className="text dim">{atCursor.detail}</p>}
@@ -199,78 +222,86 @@ function Ask({ d, actions }: { d: Detail; actions: Actions }) {
             aria-label="Your note or answer"
             placeholder={waiting === 'approve' ? 'Note for the next step (optional)' : 'Your answer, or why'}
           />
-        </>
-      )}
-      <div className="row">
-        {waiting === 'approve' && (
-          <button className="b go" disabled={off} onClick={() => send('approve', { note: text })}>
-            Approve
-          </button>
-        )}
-        {waiting === 'human' && (
-          <>
-            <button className="b go" disabled={off} onClick={() => send('resume', { answer: text })}>
-              I merged it
-            </button>
-            {d.prs.map((u) => (
-              <a key={u} className="b" href={u} target="_blank" rel="noreferrer">
-                Open PR {prName(u, d.prs.length > 1)}
-              </a>
-            ))}
-            {d.steps.some((s) => s.id === 'apply') && (
-              <button className="b no" disabled={off || !text.trim()} title="Write what is wrong first" onClick={() => send('rerun', { from: 'apply', answer: text })}>
-                Send back
+          <div className="row">
+            {waiting === 'approve' && (
+              <button className="b go" disabled={off} onClick={() => send('approve', { note: text })}>
+                Approve
               </button>
             )}
-          </>
-        )}
-        {stopped && waiting !== 'human' && (
-          <button className="b go" disabled={off} onClick={() => send('resume', { answer: text })}>
-            {waiting === 'gone' ? 'Resume' : 'Answer and resume'}
-          </button>
-        )}
-        {canAccept && (
-          <span className="pair">
-            <select value={acceptStep} onChange={(e) => setAccept(e.target.value)} aria-label="Step to accept">
-              {failed.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {stepName(s.id)}
-                </option>
-              ))}
-            </select>
-            <button className="b" disabled={off || !text.trim()} title="Write why first" onClick={() => send('accept', { step: acceptStep, why: text })}>
-              Accept as pass
-            </button>
-          </span>
-        )}
-        {stopped && (
-          <span className="pair">
-            <select value={fromStep} onChange={(e) => setFrom(e.target.value)} aria-label="Step to run again">
-              {d.steps.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {stepName(s.id)}
-                </option>
-              ))}
-            </select>
-            <button className="b" disabled={off} onClick={() => send('rerun', { from: fromStep, answer: text })}>
-              Rerun from this step
-            </button>
-          </span>
-        )}
-        {d.status === 'running' && (
-          <button className="b no" disabled={off} onClick={() => confirm(`Stop ${d.change}?`) && send('stop')}>
-            Stop
-          </button>
-        )}
-      </div>
-      {!actions.hasToken && <p>Actions are off. Open the link that factory web prints.</p>}
-    </div>
+            {waiting === 'human' && (
+              <>
+                <button className="b go" disabled={off} onClick={() => send('resume', { answer: text })}>
+                  I merged it
+                </button>
+                {d.prs.map((u) => (
+                  <a key={u} className="b" href={u} target="_blank" rel="noreferrer">
+                    Open PR {prName(u, d.prs.length > 1)}
+                  </a>
+                ))}
+                {d.steps.some((s) => s.id === 'apply') && (
+                  <button className="b no" disabled={off || !text.trim()} title="Write what is wrong first" onClick={() => send('rerun', { from: 'apply', answer: text })}>
+                    Send back
+                  </button>
+                )}
+              </>
+            )}
+            {stopped && waiting !== 'human' && (
+              <button className="b go" disabled={off} onClick={() => send('resume', { answer: text })}>
+                {waiting === 'gone' ? 'Resume' : 'Answer and resume'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {d.status !== 'done' && !actions.hasToken && <p>Actions are off. Open the link that factory web prints.</p>}
+      {children}
+      {(stopped || d.status === 'running') && (
+        <details className="more">
+          <summary>More actions</summary>
+          <div className="row">
+            {canAccept && (
+              <span className="pair">
+                <select value={acceptStep} onChange={(e) => setAccept(e.target.value)} aria-label="Step to accept">
+                  {failed.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {stepName(s.id)}
+                    </option>
+                  ))}
+                </select>
+                <button className="b" disabled={off || !text.trim()} title="Write why first" onClick={() => send('accept', { step: acceptStep, why: text })}>
+                  Accept as pass
+                </button>
+              </span>
+            )}
+            {stopped && (
+              <span className="pair">
+                <select value={fromStep} onChange={(e) => setFrom(e.target.value)} aria-label="Step to run again">
+                  {d.steps.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {stepName(s.id)}
+                    </option>
+                  ))}
+                </select>
+                <button className="b" disabled={off} onClick={() => send('rerun', { from: fromStep, answer: text })}>
+                  Rerun from this step
+                </button>
+              </span>
+            )}
+            {d.status === 'running' && (
+              <button className="b no" disabled={off} onClick={() => confirm(`Stop ${d.change}?`) && send('stop')}>
+                Stop
+              </button>
+            )}
+          </div>
+        </details>
+      )}
+    </>
   )
 }
 
-/** One row for each lap, one column for each step. */
-function Route({ d, run, onPick }: { d: Detail; run?: Run; onPick: (k: string) => void }) {
-  const runs = d.runs
+/** One row for each step, one button for each lap and repo. The open run is below its row. */
+function Steps({ d, open, onPick, tick, active }: { d: Detail; open?: Run; onPick: (k: string) => void; tick: number; active: boolean }) {
+  const runs = d.runs ?? []
   // the steps of the pipeline, plus the steps of old changes, each after the step that ran before it
   const cols = d.steps.map((s) => s.id)
   runs.forEach((r, i) => {
@@ -278,49 +309,46 @@ function Route({ d, run, onPick }: { d: Detail; run?: Run; onPick: (k: string) =
   })
   const laps = Math.max(d.laps ?? 1, ...runs.map((r) => r.lap))
   return (
-    <div className="in full">
-      <h3>Route through the factory. Click a step to see the run.</h3>
-      <div className="scroll">
-        <div className="grid" style={{ gridTemplateColumns: `70px repeat(${cols.length}, minmax(0, 1fr))`, minWidth: 70 + cols.length * 78 }}>
-          <span />
-          {cols.map((c) => (
-            <span key={c} className="h">
-              {stepName(c)}
-            </span>
-          ))}
-          {Array.from({ length: laps }, (_, i) => i + 1).map((lap) => (
-            <Fragment key={lap}>
-              <span className="rl">Round {lap}</span>
-              {cols.map((step) => {
-                const here = runs.filter((r) => r.lap === lap && r.step === step)
-                if (!here.length) return <span key={step} className="void" />
-                return (
-                  <span key={step} className="cells">
-                    {[...new Set(here.map((r) => r.repo))].map((repo) => {
-                      const rs = here.filter((r) => r.repo === repo)
-                      const last = rs[rs.length - 1]
-                      const on = !!run && rs.includes(run)
-                      return (
-                        <button key={repo} className={`cell ${cellClass(last)}${on ? ' on' : ''}`} aria-pressed={on} onClick={() => onPick(runKey(last))}>
-                          {d.repos.length > 1 && repo && <small>{repo}</small>}
-                          {cellWord(last)}
-                          {rs.length > 1 && <em> ×{rs.length}</em>}
-                          {time(last) > 0 && <small>{dur(time(last))}</small>}
-                        </button>
-                      )
-                    })}
-                  </span>
-                )
-              })}
-            </Fragment>
-          ))}
-        </div>
-      </div>
-    </div>
+    <ul>
+      {cols.map((step) => {
+        const here = runs.filter((r) => r.step === step)
+        const groups = [...new Set(here.map((r) => `${r.lap}|${r.repo}`))].map((k) => here.filter((r) => `${r.lap}|${r.repo}` === k))
+        return (
+          <li key={step}>
+            <div className="step">
+              <span className={here.length ? '' : 'dim'}>{stepName(step)}</span>
+              <span className="runs">
+                {groups.map((rs) => {
+                  const last = rs[rs.length - 1]
+                  const on = !!open && rs.includes(open)
+                  const where = [d.repos.length > 1 && last.repo, laps > 1 && `round ${last.lap}`].filter(Boolean).join(', ')
+                  return (
+                    <button key={`${last.lap}|${last.repo}`} className={`runb ${cellClass(last)}`} aria-expanded={on}
+                      onClick={(e) => {
+                        const li = e.currentTarget.closest('li')
+                        onPick(on ? '' : runKey(last))
+                        requestAnimationFrame(() => li?.lastElementChild?.scrollIntoView({ block: 'nearest' })) // the run opens below its row
+                      }}
+                    >
+                      {where && `${where}: `}
+                      {cellWord(last)}
+                      {rs.length > 1 && ` ×${rs.length}`}
+                      {time(last) > 0 && `, ${dur(time(last))}`}
+                    </button>
+                  )
+                })}
+                {!here.length && <span className="dim">Not yet</span>}
+              </span>
+            </div>
+            {open?.step === step && <RunPanel change={d.change} run={open} runs={runs} onPick={onPick} tick={tick} log={active} />}
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
-function RunPanel({ change, run, runs, onPick, tick }: { change: string; run: Run; runs: Run[]; onPick: (k: string) => void; tick: number }) {
+function RunPanel({ change, run, runs, onPick, tick, log }: { change: string; run: Run; runs: Run[]; onPick: (k: string) => void; tick: number; log: boolean }) {
   const same = runs.filter((r) => r.step === run.step && r.repo === run.repo && r.lap === run.lap)
   return (
     <div className="in">
@@ -346,7 +374,7 @@ function RunPanel({ change, run, runs, onPick, tick }: { change: string; run: Ru
         {run.credits > 0 && <Row k="Credits" v={num(run.credits)} />}
         {run.feedback && <Row k="Feedback" v={run.feedback} />}
       </dl>
-      {run.state !== 'accepted' && <Log key={runKey(run)} change={change} run={run} tick={tick} />}
+      {log && run.state !== 'accepted' && <Log key={runKey(run)} change={change} run={run} tick={tick} />}
     </div>
   )
 }
@@ -414,10 +442,10 @@ function useDoc(change: string, file: string, tick: number) {
 function Report({ change, file, tick }: { change: string; file: string; tick: number }) {
   const body = useDoc(change, file, tick)
   return (
-    <>
+    <div>
       <p className="dim">{file}</p>
       <pre>{body}</pre>
-    </>
+    </div>
   )
 }
 
@@ -425,7 +453,7 @@ function Docs({ change, files, tick }: { change: string; files: string[]; tick: 
   const [file, setFile] = useState('')
   const body = useDoc(change, file, tick)
   return (
-    <div className="in">
+    <div>
       <h3>Documents</h3>
       {files.length === 0 && <p className="dim">No documents.</p>}
       <div className="row tight">
