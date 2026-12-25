@@ -43,8 +43,8 @@ fi
 body=$(mktemp)
 {
 	printf '<!-- dwizard-review -->\n'
-	if [ -z "$reasons" ]; then printf '✅ **dwizard review (dry run): would approve** `%.7s`\n' "$sha"
-	else printf '⚠️ **dwizard review (dry run): would not approve** `%.7s`\n\n%s' "$sha" "$reasons"; fi
+	if [ -z "$reasons" ]; then printf '✅ **ai-factorio review (dry run): would approve** `%.7s`\n' "$sha"
+	else printf '⚠️ **ai-factorio review (dry run): would not approve** `%.7s`\n\n%s' "$sha" "$reasons"; fi
 	report="$d/reviews/qa--$repo.md"
 	if [ -f "$report" ]; then
 		printf '\n<details><summary>QA report</summary>\n\n'

@@ -537,7 +537,7 @@ func (m *model) header(w int) string {
 		}
 		tabs = append(tabs, t)
 	}
-	brand := bold("dwizard")
+	brand := bold("ai-factorio")
 	if m.f.ModeName != "" {
 		brand += fg(cDim, " · "+m.f.ModeName)
 	}

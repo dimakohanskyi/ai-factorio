@@ -54,7 +54,7 @@ func DefaultHooks(fakeAgent bool, f *config.Factory) Hooks {
 		Notify: func(n Note) {
 			if runtime.GOOS == "darwin" {
 				_ = exec.Command("osascript", "-e", "display notification "+strconv.Quote(n.Icon+" "+n.Text)+
-					` with title "dwizard" subtitle `+strconv.Quote(n.Change)).Run()
+					` with title "ai-factorio" subtitle `+strconv.Quote(n.Change)).Run()
 			}
 			tgSend("https://api.telegram.org", f.Telegram, n)
 		},

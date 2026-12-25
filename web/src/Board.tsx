@@ -137,7 +137,7 @@ export default function Board() {
       <div className="term">
         <header>
           <a href="#">
-            <b className="brand">dwizard</b>
+            <b className="brand">ai-factorio</b>
           </a>
           <nav>
             {(['home', 'board'] as View[]).map((v) => (

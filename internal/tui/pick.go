@@ -61,7 +61,7 @@ func (p *picker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (p *picker) View() string {
-	lines := []string{"", bold("  dwizard · choose a store"), fg(cDim, "  A store is one project: its repos, tickets and changes."), ""}
+	lines := []string{"", bold("  ai-factorio · choose a store"), fg(cDim, "  A store is one project: its repos, tickets and changes."), ""}
 	for i, c := range p.cs {
 		note := c.Note
 		if _, err := os.Stat(c.Path); err != nil {
