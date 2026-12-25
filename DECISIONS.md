@@ -308,3 +308,14 @@ A box that went back on the top row used the yellow belt, against its arrows. On
 - **The page reads the lab and does not start it.** A session needs a terminal, so the window gives the command.
 - **The server gives skill names and `reports/<skill>/*.md` only.** The lab can hold passwords, so all other paths and symlinks return 404.
 - **"Lab" has one meaning.** A ticket that waits for QA waits for a "QA slot".
+
+## D62 · One dock, one size scale, and the Control room
+
+The header, the footer and the windows were large and had no common sizes. The cost window showed little of the recorded data.
+- **A dock replaces the header and the footer.** The map fills the page.
+- **One size scale** for the map page and its windows, as CSS variables in `style.css`. A new window uses them and adds no sizes of its own.
+- **The ticket window has tabs and one size.** The question and its actions are first. Rare actions are under "More actions".
+- **The Control room is a separate platform below the Lab.** It opens a table of all recorded runs, and replaces the cost window.
+- **The page counts, the server only sends rows** (`GET /api/runs`), so a new filter or group needs no server change. "First try" follows the rule of `factory stats`.
+- **Dollars and credits are never added.** You choose one unit.
+- **The product name is ai-factorio.** The `dwizard` identifiers (folders, variables, PR markers) stay, because old stores and PRs use them.

@@ -214,7 +214,10 @@ Every phase reads `answers.md`. They stay in the store, not in the PR comment (D
 - **The Lab** has its own platform, with no belt. Its lights and machines are on only while a `factory lab` session runs.
   A click shows its skills, its reports and the command. The page is read only here: a session needs a terminal.
 - **Camera.** Mouse wheel: zoom. Drag, `W A S D` or arrows: move. `0`: full view.
-- **Top bar:** the store, the next ticket that needs you, Start ticket, Costs, Board. **Bottom bar:** Needs you, In work, Merged (all done tickets, with search).
+- **The Control room** stands below the Lab. A click opens the factory data: all recorded runs of all projects in one table.
+  Filter by period, project and unit, group by step, model, ticket or project, and click a name to see its single runs.
+- **The dock** at the bottom: Needs you, In work and Merged (with search) open a list of tickets. Start ticket, Data and Board are next to them.
+- **A ticket window** has four tabs: Summary (the question and your actions first), Steps (each run and its log), Files, Activity.
 - The map needs WebGL. Without it, the lists and windows still work. The page loads nothing from the internet.
 
 ```bash
