@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { createCamera } from './camera'
 import { createCrates, createKit, createPoints, SIZE_COLOR } from './models'
-import { buildWorld, BOTTOM, LANE_Z, MAIN, PAD, RED_END, RED_Z, redLine, stationAt, STATIONS } from './world'
+import { buildWorld, LANE_Z, MAIN, PAD, redWay, stationAt, STATIONS } from './world'
 import './map.css'
 
 export type Station = 'explorer'|'intake'|'preflight'|'approval'|'propose'|'plan-review'|'apply'|'ci'|'gh-checks'|'qa'|'evidence'|'hub'|'merged'
@@ -19,7 +19,7 @@ const MODE_TEXT = { work: 'in work', queue: 'waits in a queue', need: 'needs you
 type Item = {
   box: Box
   s: number                  // distance along the yellow line
-  red: { line: ReturnType<typeof redLine>; d: number } | null
+  red: NonNullable<ReturnType<typeof redWay>> & { d: number } | null
   due: number                // while it travels: the time when it must arrive; 0 at rest
   crate: THREE.Group; look: string
   // set by place() in each frame
@@ -149,10 +149,10 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
     for (const it of fresh) it.s = goal(it)
     for (const it of moved) {
       it.due = Math.min(it.due || Infinity, now + MAX_TRAVEL)
-      // back to an earlier station on the bottom row: take the red belt
+      // back to an earlier station of the same row: take the red belt
       // (the station counts, not the queue place: a queue can end a little behind the box)
-      const back = stationAt(it.box.at)
-      if (!it.red && back < it.s - .01 && back >= BOTTOM) it.red = { line: redLine(MAIN.point(it.s).x), d: 0 }
+      const way = it.red ? null : redWay(it.s, stationAt(it.box.at))
+      if (way) it.red = { ...way, d: 0 }
     }
     if (first || still() || document.hidden) snap()
     first = false
@@ -165,14 +165,14 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
       it.due ||= now + MAX_TRAVEL
       if (now >= it.due || still()) { it.s = to; it.red = null; it.due = 0; continue }
       // faster when the box is behind, so that it arrives in time
-      const left = it.red ? it.red.line.length - it.red.d + Math.abs(to - RED_END) : Math.abs(to - it.s)
+      const left = it.red ? it.red.line.length - it.red.d + Math.abs(to - it.red.end) : Math.abs(to - it.s)
       let step = Math.max(SPEED, left / ((it.due - now) / 1000)) * dt
       if (it.red) {
         const rest = it.red.line.length - it.red.d
         if (step < rest) { it.red.d += step; continue }
         step -= rest
+        it.s = it.red.end
         it.red = null
-        it.s = RED_END
       }
       it.s += Math.sign(to - it.s) * Math.min(step, Math.abs(to - it.s))
     }
@@ -238,7 +238,7 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
     busy.add('always')
     for (const it of items.values()) {
       if (it.resting && it.box.mode === 'work') busy.add(it.box.at)
-      if (!it.resting && it.z > RED_Z.from && it.z <= RED_Z.to) busy.add('back')
+      if (it.red) busy.add(it.red.driver)
     }
     const calm = still()
     if (!calm) time += dt

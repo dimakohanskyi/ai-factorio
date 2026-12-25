@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { BRASS, DARK, MID, STEEL, makeCanvas, type Kit } from './models'
 import type { Station } from './index'
 
-const ZA = -3.2, ZR = -1.6, ZB = 6, ZF = 7.9, XE = 15.5, XW = -17.5, XF = -16, XM = 24.2
+const ZA = -4.9, ZT = -3, ZR = -1.6, ZB = 6, ZF = 7.9, XE = 15.5, XW = -17.5, XF = -16, XM = 24.2
 const P1 = '#4d8fd6', P2 = '#e0701a', P3 = '#5eb648', P4 = '#ffc53d'
 
 export type StationInfo = {
@@ -14,7 +14,7 @@ export type StationInfo = {
   labelZ: number         // where the name label sits
   w: number; d: number   // half size of the click area
 }
-const top = (name: string, role: string, x: number, color = P1) => ({ name, role, x, z: -6.4, belt: ZA, color, labelZ: -9.25, w: 1.7, d: 2 })
+const top = (name: string, role: string, x: number, color = P1) => ({ name, role, x, z: -8.1, belt: ZA, color, labelZ: -10.95, w: 1.7, d: 2 })
 const low = (name: string, role: string, x: number, color: string, w = 1.7) => ({ name, role, x, z: 3, belt: ZB, color, labelZ: .15, w, d: 2 })
 
 export const STATIONS: Record<Station, StationInfo> = {
@@ -57,12 +57,20 @@ const topLength = XE - -14.5, bottomStart = topLength + (ZR - ZA) + (XE - XW) + 
 /** Distance along the yellow line of a point on its top or bottom row. */
 const onTop = (x: number) => x - -14.5
 const onBottom = (x: number) => bottomStart + (x - XW)
-export const BOTTOM = bottomStart
 export const stationAt = (id: Station) => id === 'merged' ? MAIN.length : STATIONS[id].belt === ZA ? onTop(STATIONS[id].x) : onBottom(STATIONS[id].x)
-/** The red line, from the bottom row at x back to the left and up. It joins the yellow line at RED_END. */
-export const redLine = (x: number) => line([[x, ZB], [x, ZF], [XF, ZF], [XF, ZB]])
-export const RED_END = onBottom(XF)
-export const RED_Z = { from: ZB + .1, to: ZF }
+const TOP_EXITS = [4.4, -11.2]   // x where the top red belt joins the yellow line: before Propose, before Intake
+/**
+ * The red belt for a box at distance s that goes back to the station at distance `to`. It joins the yellow line at `end`.
+ * null: the box does not go back, or it goes from the bottom row to the top row, where no red belt goes.
+ */
+export const redWay = (s: number, to: number) => {
+  if (to >= s - .01) return null
+  const { x } = MAIN.point(s)
+  if (to >= bottomStart) return { line: line([[x, ZB], [x, ZF], [XF, ZF], [XF, ZB]]), end: onBottom(XF), driver: 'back' }
+  const exit = TOP_EXITS.find(e => onTop(e) < to)
+  if (s > topLength || exit === undefined) return null
+  return { line: line([[x, ZA], [x, ZT], [exit, ZT], [exit, ZA]]), end: onTop(exit), driver: 'back-top' }
+}
 
 export type World = { ship: THREE.Group; silo: Pt; beltTextures: THREE.Texture[] }
 
@@ -138,8 +146,8 @@ export function buildWorld(scene: THREE.Scene, kit: Kit): World {
     cloud(q, lw, lh, [[N1, 190, 1]], 'source-over'); cloud(q, lw, lh, [[N2, 150, .7], [N3, 180, .4]])
     const d = q.getImageData(0, 0, lw, lh)
     for (let i = 0; i < lw * lh; i++) {
-      const x = i % lw / 4 - GW / 2 - 1.5, z = (i / lw | 0) / 4 - GH / 2 + .5
-      const e = Math.max(Math.abs(x - 1) - 24, Math.abs(z) - 10.2) / 3, v = d.data[i * 4] / 255 * .6 + e * .5 - .28
+      const x = i % lw / 4 - GW / 2 - 1.5, z = (i / lw | 0) / 4 - GH / 2 + 1.35
+      const e = Math.max(Math.abs(x - 1) - 24, Math.abs(z) - 11.05) / 3, v = d.data[i * 4] / 255 * .6 + e * .5 - .28
       d.data.set([72 + R() * 16, 78 + R() * 16, 36 + R() * 8, Math.max(0, Math.min(1, v * 4)) * 240], i * 4)
     }
     q.putImageData(d, 0, 0)
@@ -159,13 +167,13 @@ export function buildWorld(scene: THREE.Scene, kit: Kit): World {
       }
       g.restore()
     }
-    slab(-19.5, -9.6, 46, 19, '#827d72')
+    slab(-19.5, -11.3, 46, 20.7, '#827d72')
     const zone = (x: number, z: number, a: number, b: number, col: string) => {
       const [px, py] = P(x, z)
       g.globalAlpha = .2; g.fillStyle = col; g.fillRect(px, py, a * U, b * U)
       g.globalAlpha = .75; g.strokeStyle = col; g.lineWidth = 3; g.strokeRect(px, py, a * U, b * U); g.globalAlpha = 1
     }
-    zone(-17.2, -8.4, 16, 4.4, P1); zone(4.3, -8.4, 10.2, 4.4, P1); zone(-15.9, 1.1, 7.4, 4.1, P2); zone(-8.2, 1.1, 20.9, 4.1, P3); zone(15.2, 0, 8.2, 4.85, P4)
+    zone(-17.2, -10.1, 16, 4.4, P1); zone(4.3, -10.1, 10.2, 4.4, P1); zone(-15.9, 1.1, 7.4, 4.1, P2); zone(-8.2, 1.1, 20.9, 4.1, P3); zone(15.2, 0, 8.2, 4.85, P4)
     const hazard = (x: number, z: number, a: number, b: number) => {
       const [px, py] = P(x, z)
       g.save(); g.beginPath(); g.rect(px, py, a * U, b * U); g.clip()
@@ -176,7 +184,7 @@ export function buildWorld(scene: THREE.Scene, kit: Kit): World {
     }
     hazard(S.approval.x - 2.05, S.approval.z - 2, 4.1, .35); hazard(S.approval.x - 2.05, S.approval.z + 1.8, 4.1, .35)
     for (let i = 0; i < 34; i++) {
-      const [x, y] = P(rr(-19, 24), rr(-9, 9)), r = rr(8, 34), k = g.createRadialGradient(x, y, 0, x, y, r)
+      const [x, y] = P(rr(-19, 24), rr(-10.7, 9)), r = rr(8, 34), k = g.createRadialGradient(x, y, 0, x, y, r)
       k.addColorStop(0, '#17110b88'); k.addColorStop(1, '#17110b00'); g.fillStyle = k; g.fillRect(x - r, y - r, 2 * r, 2 * r)
     }
     const map = texture(c)
@@ -195,6 +203,9 @@ export function buildWorld(scene: THREE.Scene, kit: Kit): World {
   belt(XE - .5, ZR, XW + .5, ZR, 0); turn(XW, ZR, -1, 0, 0, 1, 0); belt(XW, ZR + .5, XW, ZB - .5, 0); turn(XW, ZB, 0, 1, 1, 0, 0)
   belt(XW + .5, ZB, XM - .5, ZB, 0); turn(XM, ZB, 1, 0, 0, -1, 0); belt(XM, ZB - .5, XM, -1.9, 0)
   belt(19.9, ZF, XF + .5, ZF, 1); turn(XF, ZF, -1, 0, 0, -1, 1); belt(XF, ZF - .5, XF, ZB + .5, 1)
+  const XI = TOP_EXITS[1]
+  belt(S['plan-review'].x + .6, ZT, XI + .5, ZT, 1); turn(XI, ZT, -1, 0, 0, -1, 1)
+  for (const x of TOP_EXITS) belt(x, ZT - .5, x, ZA + .5, 1)
 
   /* ---------- one building for each step ---------- */
   { // explorer: a terminal
@@ -279,9 +290,10 @@ export function buildWorld(scene: THREE.Scene, kit: Kit): World {
     for (const o of id === 'qa' || id === 'apply' ? [-1.75, 1.75] : [0]) kit.inserter(s.x + o, s.belt - 1.2, driver)
   }
   for (const id of ['ci', 'gh-checks', 'qa', 'hub'] as const) kit.inserter(S[id].x, (ZB + ZF) / 2, 'back', true)
+  for (const id of ['preflight', 'plan-review'] as const) kit.inserter(S[id].x, (ZA + ZT) / 2, 'back-top', true)
 
   /* ---------- the world outside the walls ---------- */
-  const inside = (x: number, z: number) => x > -21 && x < 28.5 && z > -11.6 && z < 11
+  const inside = (x: number, z: number) => x > -21 && x < 28.5 && z > -13.3 && z < 11
   for (let i = 0; i < 40; i++) {
     const x = rr(-43, 43), z = rr(-21, 21)
     if (inside(x, z)) continue

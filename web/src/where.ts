@@ -52,4 +52,16 @@ export function boxOf(c: Summary): Box {
   return { ...box, lane: c.status === 'waiting' && c.waiting === 'human' ? 'merge' : 'answer' }
 }
 
+/** Which check sent the change back last, and the first line of its reason. */
+export function sentBack(c: Summary): { step: string; why: string } | null {
+  if (c.status === 'done' || (c.laps ?? 1) < 2) return null
+  // ponytail: the summary has only the 5 newest events, so an old send-back shows no reason here; the ticket window has it
+  const e = [...(c.last ?? [])].reverse().find((e) => e.event === 'back_to')
+  if (!e) return null
+  // the runner writes "<step>[--<repo>] <verdict>: <summary>", a line for each check that failed
+  const line = e.detail.split('\n')[0]
+  const m = /^(\S+) \S+: ?(.*)$/.exec(line)
+  return m ? { step: m[1].split('--')[0], why: m[2].trim() } : { step: '', why: line.trim() }
+}
+
 export const ticketBox = (ticket: string): Box => ({ id: ticket, label: ticket, size: 'normal', at: 'explorer', mode: 'ready', repair: false })

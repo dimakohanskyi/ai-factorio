@@ -4,8 +4,8 @@ import { getJSON, type Summary } from './api'
 import { createMap, type Pick, type Station } from './map'
 import { Ticket } from './Ticket'
 import { CostWindow, StartWindow, StationWindow } from './Windows'
-import { Card, STATIONS, bySince, needsYou, sizeColor, stateText, useActions, type Actions } from './ui'
-import { boxOf, ticketBox } from './where'
+import { Card, STATIONS, bySince, needsYou, sizeColor, stateText, stepName, useActions, type Actions } from './ui'
+import { boxOf, sentBack, ticketBox } from './where'
 import './style.css'
 
 type Win = { change: string } | { station: Station } | { cost: true } | { start: true; ticket?: string }
@@ -115,6 +115,8 @@ export default function Factory() {
   const cards = q ? shown.filter((c) => `${c.ticket} ${c.title} ${c.change}`.toLowerCase().includes(q)) : shown
 
   const tipChange = tip && list.find((c) => c.change === tip.id)
+  const back = tipChange && sentBack(tipChange)
+  const mapHeight = holder.current?.clientHeight ?? 0
 
   return (
     <div className="fx">
@@ -156,11 +158,16 @@ export default function Factory() {
           </p>
         )}
         {tipChange && !win && (
-          <div className="tip" style={{ left: `min(${tip.x + 16}px, 100% - 270px)`, top: tip.y > (holder.current?.clientHeight ?? 0) / 2 ? tip.y - 90 : tip.y + 18 }}>
+          <div className="tip" style={{ left: `min(${tip.x + 16}px, 100% - 270px)`, ...(tip.y > mapHeight / 2 ? { bottom: mapHeight - tip.y + 12 } : { top: tip.y + 18 }) }}>
             <b>
               <i className="cr" style={{ background: sizeColor(tipChange.size) }} /> {tipChange.ticket}: {tipChange.title || tipChange.change}
             </b>
             <p>{stateText(tipChange)}. Click for all details.</p>
+            {back && (
+              <p className="back">
+                Sent back{back.step && ` by ${stepName(back.step)}`}{back.why && `: ${back.why}`}
+              </p>
+            )}
           </div>
         )}
       </main>
