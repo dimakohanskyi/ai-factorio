@@ -54,10 +54,7 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
   vignette.className = 'fmap-vig'
   const tags = document.createElement('div')
   tags.className = 'fmap-tags'
-  const keys = document.createElement('p')
-  keys.className = 'fmap-keys'
-  keys.textContent = 'Wheel: zoom. Drag or W A S D: move. 0: full view.'
-  root.append(gl, vignette, tags, keys)
+  root.append(gl, vignette, tags)
   el.append(root)
 
   const abort = new AbortController(), signal = abort.signal

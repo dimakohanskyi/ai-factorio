@@ -67,6 +67,7 @@ export function createCamera(el: HTMLElement, signal: AbortSignal, still: () => 
     b.textContent = text
     b.setAttribute('aria-label', label)
     b.addEventListener('click', act)
+    if (act === full) b.title = 'Wheel: zoom. Drag or W A S D: move. 0: full view.'
     bar.append(b)
   }
   el.append(bar)

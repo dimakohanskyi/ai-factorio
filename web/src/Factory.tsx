@@ -1,5 +1,5 @@
-// The first page: the map, the top bar, the ticket bar and the windows.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+// The first page: the map, the dock on it and the windows.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { getJSON, type Lab, type Summary } from './api'
 import { createMap, type Pick, type Station } from './map'
 import { Ticket } from './Ticket'
@@ -103,12 +103,12 @@ export default function Factory() {
 
   useEffect(() => map.current?.setActive(!win && !typing), [win, typing])
 
-  // ── bars ──
+  // ── the dock and its ticket lists ──
   const list = changes ?? []
   const need = list.filter(needsYou).sort(bySince)
   const work = list.filter((c) => c.status === 'running')
   const done = list.filter((c) => c.status === 'done').sort((a, b) => b.updated.localeCompare(a.updated))
-  const [tab, setTab] = useState<Tab>('need')
+  const [tab, setTab] = useState<Tab | null>(null) // the open list
   const [search, setSearch] = useState('')
   const q = tab === 'done' ? search.trim().toLowerCase() : ''
   const tabs: [Tab, string, Summary[], string][] = [
@@ -116,8 +116,34 @@ export default function Factory() {
     ['work', 'In work', work, 'No ticket is in work.'],
     ['done', 'Merged', done, 'Nothing is merged yet.'],
   ]
-  const [, , shown, empty] = tabs.find(([k]) => k === tab)!
+  const [, listName, shown, empty] = tabs.find(([k]) => k === tab) ?? tabs[0]
   const cards = q ? shown.filter((c) => `${c.ticket} ${c.title} ${c.change}`.toLowerCase().includes(q)) : shown
+
+  const dock = useRef<HTMLElement>(null)
+  const closeList = useCallback(() => {
+    setTab(null)
+    setTyping(false) // a removed search field sends no blur
+  }, [])
+  /** Closes the list and gives the focus back to its count, when the focus was in the dock. */
+  const leaveList = useCallback(() => {
+    if (dock.current?.contains(document.activeElement)) dock.current.querySelector<HTMLElement>('[aria-expanded="true"]')?.focus()
+    closeList()
+  }, [closeList])
+  useEffect(() => {
+    if (!tab) return
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && leaveList()
+    const press = (e: PointerEvent) => !dock.current?.contains(e.target as Node) && closeList()
+    addEventListener('keydown', key)
+    addEventListener('pointerdown', press, true)
+    return () => {
+      removeEventListener('keydown', key)
+      removeEventListener('pointerdown', press, true)
+    }
+  }, [tab, closeList, leaveList])
+  // any window closes the list, also one that a key on the map opened
+  useEffect(() => {
+    if (win) closeList()
+  }, [win, closeList])
 
   const tipChange = tip && list.find((c) => c.change === tip.id)
   const back = tipChange && sentBack(tipChange)
@@ -125,37 +151,72 @@ export default function Factory() {
 
   return (
     <div className="fx">
-      <header>
-        <h1>ai-factorio</h1>
-        {store && <span className="dim">{store}</span>}
-        <button className={need.length ? 'alert' : 'alert calm'} disabled={!need.length} onClick={() => setWin({ change: need[0].change })}>
-          {need.length ? (
-            <>
-              {need.length === 1 ? '1 ticket needs you' : `${need.length} tickets need you`} <b>Open next</b>
-            </>
-          ) : changes ? 'Nothing waits for you' : 'Loading…'}
-        </button>
-        <div className="tools">
-          <button className="b go" onClick={() => setWin({ start: true })}>
-            Start ticket
-          </button>
-          <button className="b" onClick={() => setWin({ cost: true })}>
-            Costs
-          </button>
-          <a className="b" href="#board">
-            Board
-          </a>
-        </div>
-        {offline && (
-          <p className="banner bad" role="alert">
-            No connection to the factory
-          </p>
-        )}
-        {!actions.hasToken && <p className="banner">Actions are off. Open the link that factory web prints.</p>}
-        {!win && <Flashed actions={actions} />}
-      </header>
-
       <main>
+        <h1 className="name">
+          ai-factorio {store && <small>{store}</small>}
+        </h1>
+        <div className="notes">
+          {offline && (
+            <p className="banner bad" role="alert">
+              No connection to the factory
+            </p>
+          )}
+          {!actions.hasToken && <p className="banner">Actions are off. Open the link that factory web prints.</p>}
+          {!win && <Flashed actions={actions} />}
+        </div>
+
+        <nav className="dock" ref={dock} aria-label="Tickets and tools">
+          <div className="counts">
+            {changes ? (
+              tabs.map(([k, name, cs]) => (
+                <button
+                  key={k}
+                  className={k === 'need' && cs.length ? 'has' : undefined}
+                  aria-expanded={k === tab}
+                  onClick={() => (k === tab ? closeList() : (setTyping(false), setTab(k)))}
+                >
+                  <b>{cs.length}</b> {name}
+                </button>
+              ))
+            ) : (
+              <span className="dim">Loading…</span>
+            )}
+          </div>
+          {tab && (
+            <div className="pop" role="group" aria-label={listName}>
+              {tab === 'done' && done.length > 0 && (
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onFocus={() => setTyping(true)}
+                  onBlur={() => setTyping(false)}
+                  aria-label="Search merged tickets"
+                  placeholder="Search"
+                />
+              )}
+              {cards.map((c) => (
+                <Card
+                  key={c.change}
+                  c={c}
+                  onClick={() => {
+                    leaveList() // the window gives the focus back to the count
+                    setWin({ change: c.change })
+                  }}
+                />
+              ))}
+              {!cards.length && <span className="dim">{q ? 'No match.' : empty}</span>}
+            </div>
+          )}
+          <div className="tools">
+            <button className="go" onClick={() => setWin({ start: true })}>
+              Start ticket
+            </button>
+            <button onClick={() => setWin({ cost: true })}>Costs</button>
+            <a href="#board">Board</a>
+          </div>
+        </nav>
+
         <div className="map" ref={holder} />
         {mapError && (
           <p className="nomap">
@@ -176,33 +237,6 @@ export default function Factory() {
           </div>
         )}
       </main>
-
-      <footer aria-label="Tickets">
-        <div className="tabs">
-          {tabs.map(([k, name, cs]) => (
-            <button key={k} className={k === tab ? 'on' : ''} aria-pressed={k === tab} onClick={() => setTab(k)}>
-              <b>{cs.length}</b> {name}
-            </button>
-          ))}
-        </div>
-        <div className="cards">
-          {tab === 'done' && done.length > 0 && (
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onFocus={() => setTyping(true)}
-              onBlur={() => setTyping(false)}
-              aria-label="Search merged tickets"
-              placeholder="Search"
-            />
-          )}
-          {cards.map((c) => (
-            <Card key={c.change} c={c} onClick={() => setWin({ change: c.change })} />
-          ))}
-          {!cards.length && <span className="dim">{q ? 'No match.' : empty}</span>}
-        </div>
-      </footer>
 
       {win && (
         <Dialog win={win} changes={list} actions={actions} offline={offline} onClose={() => setWin(null)} onOpen={(change) => setWin({ change })}>
@@ -252,7 +286,8 @@ function Dialog(props: {
 }) {
   const { win, onClose, onOpen } = props
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  // a layout effect: close() must run before the dialog leaves the page, or the focus is not given back
+  useLayoutEffect(() => {
     const d = ref.current!
     d.showModal()
     return () => d.close()
@@ -290,7 +325,6 @@ function Dialog(props: {
         <div className="top">
           {change && <b className="cr" style={{ background: sizeColor(change.size) }} />}
           <h2 id="win-title">{title}</h2>
-          <i />
           {next && (
             <>
               <button className="b" aria-label="Previous ticket" onClick={() => next(-1)}>
