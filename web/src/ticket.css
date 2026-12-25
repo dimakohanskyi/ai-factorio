@@ -38,6 +38,6 @@
 
   /* the log scrolls by itself, so that it can follow; a document scrolls with its tab */
   .panel pre { max-height: none; }
-  .panel pre[tabindex] { max-height: 200px; }
+  .panel pre[tabindex] { height: 200px; }
   .tk .events { max-height: none; }
 }
