@@ -125,7 +125,7 @@ export default function Factory() {
   return (
     <div className="fx">
       <header>
-        <h1>Dwizard factory</h1>
+        <h1>ai-factorio</h1>
         {store && <span className="dim">{store}</span>}
         <button className={need.length ? 'alert' : 'alert calm'} disabled={!need.length} onClick={() => setWin({ change: need[0].change })}>
           {need.length ? (

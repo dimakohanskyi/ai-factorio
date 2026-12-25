@@ -63,7 +63,7 @@ if [ -n "$id" ]; then gh api -X PATCH "repos/$gh_repo/issues/comments/$id" -F "b
 else gh pr comment "$pr" --repo "$gh_repo" --body-file "$body"; fi
 
 if [ "$ready" = yes ]; then
-	gh label create dwizard:ready --color 0E8A16 --description "dwizard: every check passed" --force --repo "$gh_repo"
+	gh label create dwizard:ready --color 0E8A16 --description "ai-factorio: every check passed" --force --repo "$gh_repo"
 	gh pr edit "$pr" --repo "$gh_repo" --add-label dwizard:ready
 elif gh pr view "$pr" --repo "$gh_repo" --json labels --jq '.labels[].name' | grep -qx 'dwizard:ready'; then
 	gh pr edit "$pr" --repo "$gh_repo" --remove-label dwizard:ready # from an earlier round
