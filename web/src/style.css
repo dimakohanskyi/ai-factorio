@@ -124,7 +124,6 @@
   .win.s .body { grid-template-columns: minmax(0, 1fr); }
   .in { background: var(--inset); padding: var(--g3); }
   .full { grid-column: 1 / -1; }
-  .stack { display: grid; gap: var(--g2); align-content: start; grid-template-columns: minmax(0, 1fr); }
   .in h3 { margin: 0 0 var(--g2); font-size: var(--t2); font-weight: 600; line-height: 1.25; }
   .in p { margin: 0 0 var(--g1); }
   .in p:last-child { margin: 0; }
@@ -135,9 +134,6 @@
   .row:first-child { margin-top: 0; }
   .row.tight { margin: 0 0 var(--g2); }
   .pair { display: inline-flex; flex-wrap: wrap; gap: 2px; }
-  .facts { display: flex; flex-wrap: wrap; gap: var(--g2) var(--g3); }
-  .facts span { color: var(--soft); font-size: var(--t1); }
-  .facts b { display: block; font-size: var(--t3); line-height: 1.25; color: #fff; }
 
   .scroll { overflow-x: auto; }
   dl { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: var(--g1) var(--g2); margin: 0; }

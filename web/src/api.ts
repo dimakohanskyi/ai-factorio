@@ -61,6 +61,12 @@ export type Detail = Omit<Summary, 'runs'> & { steps: Step[]; events: Event[] | 
 
 export type CostRow = { step: string; cost_usd: number; credits: number; rework_usd: number; rework_credits: number }
 export type Costs = { today: CostRow[]; all: CostRow[] } // GET /api/costs
+// GET /api/runs: the recorded agent runs of all projects, newest first; project is the one of this store.
+export type RunRow = {
+  at: string; project: string; change: string; step: string; repo: string; round: number; agent: string; model: string; mode: string
+  verdict: string; usd: number; credits: number; seconds: number; input: number; output: number; cache_read: number; cache_write: number; exit: number
+}
+export type Runs = { project: string; runs: RunRow[] }
 export type Lab = { busy: boolean; skills: string[]; reports: { skill: string; file: string; date: string }[] } // GET /api/lab
 // GET /api/changes/{name}/log/{step}?repo=&round=   round is optional
 

@@ -3,7 +3,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { getJSON, type Lab, type Summary } from './api'
 import { createMap, type Pick, type Station } from './map'
 import { Ticket, type TicketTab } from './Ticket'
-import { CostWindow, LabWindow, StartWindow, StationWindow } from './Windows'
+import { RunsWindow } from './RunTable'
+import { LabWindow, StartWindow, StationWindow } from './Windows'
 import { Card, STATIONS, bySince, needsYou, sizeColor, stateText, stepName, useActions, type Actions } from './ui'
 import { boxOf, sentBack, ticketBox } from './where'
 import './style.css'
@@ -213,7 +214,7 @@ export default function Factory() {
             <button className="go" onClick={() => setWin({ start: true })}>
               Start ticket
             </button>
-            <button onClick={() => setWin({ cost: true })}>Costs</button>
+            <button onClick={() => setWin({ cost: true })}>Data</button>
             <a href="#board">Board</a>
           </div>
         </nav>
@@ -256,7 +257,7 @@ export default function Factory() {
               onTicket={(ticket) => setWin({ start: true, ticket })}
             />
           ) : 'cost' in win ? (
-            <CostWindow tick={tick} />
+            <RunsWindow tick={tick} changes={list} />
           ) : (
             <StartWindow tickets={tickets} ticket={win.ticket} actions={actions} onDone={() => setWin(null)} />
           )}
@@ -304,13 +305,13 @@ function Dialog(props: {
   const title =
     'change' in win ? (change ? change.title || change.change : win.change)
       : 'station' in win ? STATIONS[win.station].name
-      : 'cost' in win ? 'Costs'
+      : 'cost' in win ? 'Factory data'
       : 'Start ticket'
 
   return (
     <dialog
       ref={ref}
-      className={'change' in win ? 'win tk' : 'win s'}
+      className={'change' in win ? 'win tk' : 'cost' in win ? 'win' : 'win s'}
       tabIndex={-1}
       aria-labelledby="win-title"
       // a press on the dialog itself, not on its content, is a press on the dark area around it

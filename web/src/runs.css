@@ -1,0 +1,26 @@
+/* The Run table, inside a window of the map page. */
+.fx .run-table {
+  .row { gap: var(--g3); margin: 0 0 var(--g2); }
+  .seg { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; background: var(--inset); }
+  .seg .b { background: none; }
+  .seg .b:hover { background: var(--btn); }
+  .seg .b[aria-pressed='true'] { background: var(--btn-hover); }
+  > p { margin: 0 0 var(--g2); }
+  .title { align-items: center; justify-content: space-between; }
+  h3 { margin: 0; font-size: var(--t2); font-weight: 600; overflow-wrap: anywhere; }
+  table { width: 100%; border-collapse: collapse; font-size: var(--t1); font-variant-numeric: tabular-nums; }
+  th, td { padding: var(--g1) var(--g2); border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child, .list-of-runs :is(th, td):nth-child(-n + 3) { text-align: left; }
+  /* the name stays when the table scrolls sideways */
+  th:first-child, td:first-child { position: sticky; left: 0; background: var(--bg); }
+  th { color: var(--soft); font-weight: 400; }
+  th[aria-sort$='ing'] { color: #fff; font-weight: 700; }
+  .name-cell { min-width: 140px; white-space: normal; overflow-wrap: anywhere; }
+  :is(th, td) button { min-height: var(--h); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+  td button { color: #8fd0ff; }
+  td button:hover { text-decoration: underline; }
+  tfoot td { font-weight: 700; }
+  td i { display: inline-block; width: 70px; height: 8px; margin-right: var(--g2); }
+  td u { display: block; height: 100%; background: #2e9be6; }
+  td span { display: inline-block; min-width: 62px; }
+}
