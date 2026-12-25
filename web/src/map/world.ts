@@ -331,7 +331,7 @@ export function buildWorld(scene: THREE.Scene, kit: Kit): World {
   for (const id of ['preflight', 'plan-review'] as const) kit.inserter(S[id].x, (ZA + ZT) / 2, 'back-top', true)
 
   /* ---------- the world outside the walls ---------- */
-  const inside = (x: number, z: number) => x > -21 && x < 36 && z > -13.3 && z < 11
+  const inside = (x: number, z: number) => x > -21 && x < 36 && z > -13.3 && z < (x > 25 ? 14 : 11) // a tree covers what stands behind it
   for (let i = 0; i < 40; i++) {
     const x = rr(-43, 43), z = rr(-21, 21)
     if (inside(x, z)) continue
