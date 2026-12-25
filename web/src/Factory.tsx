@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { getJSON, type Lab, type Summary } from './api'
 import { createMap, type Pick, type Station } from './map'
-import { Ticket } from './Ticket'
+import { Ticket, type TicketTab } from './Ticket'
 import { CostWindow, LabWindow, StartWindow, StationWindow } from './Windows'
 import { Card, STATIONS, bySince, needsYou, sizeColor, stateText, stepName, useActions, type Actions } from './ui'
 import { boxOf, sentBack, ticketBox } from './where'
@@ -20,6 +20,7 @@ export default function Factory() {
   const [tick, setTick] = useState(0) // bumps when the open window may have new data
   const [win, setWin] = useState<Win | null>(null)
   const [typing, setTyping] = useState(false)
+  const [ticketTab, setTicketTab] = useState<TicketTab>('summary') // stays on the way to another ticket
   const actions = useActions()
 
   const winRef = useRef(win)
@@ -238,9 +239,9 @@ export default function Factory() {
       </main>
 
       {win && (
-        <Dialog win={win} changes={list} actions={actions} offline={offline} onClose={() => setWin(null)} onOpen={(change) => setWin({ change })}>
+        <Dialog win={win} changes={list} actions={actions} offline={offline} onClose={() => (setWin(null), setTicketTab('summary'))} onOpen={(change) => setWin({ change })}>
           {'change' in win ? (
-            <Ticket key={win.change} name={win.change} tick={tick} actions={actions} />
+            <Ticket key={win.change} name={win.change} tick={tick} actions={actions} tab={ticketTab} onTab={setTicketTab} />
           ) : 'station' in win && win.station === 'lab' ? (
             <LabWindow lab={lab} />
           ) : 'station' in win ? (
@@ -300,7 +301,7 @@ function Dialog(props: {
   const next = at >= 0 && open.length > 1 ? (step: number) => onOpen(open[(at + step + open.length) % open.length].change) : null
 
   const title =
-    'change' in win ? (change ? `${change.ticket}: ${change.title || change.change}` : win.change)
+    'change' in win ? (change ? change.title || change.change : win.change)
       : 'station' in win ? STATIONS[win.station].name
       : 'cost' in win ? 'Costs'
       : 'Start ticket'
@@ -308,7 +309,7 @@ function Dialog(props: {
   return (
     <dialog
       ref={ref}
-      className={'change' in win ? 'win' : 'win s'}
+      className={'change' in win ? 'win tk' : 'win s'}
       tabIndex={-1}
       aria-labelledby="win-title"
       // a press on the dialog itself, not on its content, is a press on the dark area around it
@@ -323,7 +324,14 @@ function Dialog(props: {
       <div className="box">
         <div className="top">
           {change && <b className="cr" style={{ background: sizeColor(change.size) }} />}
-          <h2 id="win-title">{title}</h2>
+          <h2 id="win-title">
+            {title}
+            {change && (
+              <small>
+                {change.ticket} <span className={needsYou(change) ? 'need' : undefined}>{stateText(change)}</span>
+              </small>
+            )}
+          </h2>
           {next && (
             <>
               <button className="b" aria-label="Previous ticket" onClick={() => next(-1)}>
