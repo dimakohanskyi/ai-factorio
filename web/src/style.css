@@ -34,6 +34,7 @@
   .tip { position: absolute; pointer-events: none; z-index: 3; background: #313031; box-shadow: inset 0 0 0 1px #5b5a5b, 0 3px 12px #000a;
     padding: 8px 12px; max-width: 260px; }
   .tip p { margin: 0; font-size: 14px; color: #ddd6ca; }
+  .tip .back { margin-top: 4px; color: #ffb3a3; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 
   footer { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding: 8px 12px; }
   .tabs { display: flex; gap: 2px; background: #1b1a1b; padding: 2px; }

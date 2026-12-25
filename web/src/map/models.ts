@@ -4,7 +4,7 @@ import * as THREE from 'three'
 
 export const STEEL = '#aaa59b', DARK = '#57534d', MID = '#7d776d', BRASS = '#b98a3c', RUST = '#86502c'
 
-/** Who drives a moving part: a station id, 'back' (boxes on the red belt), 'always' or 'never'. */
+/** Who drives a moving part: a station id, 'back' and 'back-top' (boxes on a red belt), 'always' or 'never'. */
 export type Driver = string
 export type Glow = { x: number; y: number; z: number; size: number; color: THREE.Color; driver: Driver; alpha: number; flicker?: boolean }
 export type Stack = { x: number; y: number; z: number; driver: Driver; size: number }

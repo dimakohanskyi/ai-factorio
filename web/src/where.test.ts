@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import type { Summary } from './api'
 
 // the .ts name is for Node; the cast gives tsc the types
-const { boxOf, ticketBox } = (await import('./where' + '.ts')) as typeof import('./where')
+const { boxOf, sentBack, ticketBox } = (await import('./where' + '.ts')) as typeof import('./where')
 
 const change = (p: Partial<Summary>) =>
   ({ change: 'a-change', ticket: 'T-1', status: 'running', step: 'apply', runs: {}, last: [], laps: 1, ...p }) as Summary
@@ -60,4 +60,18 @@ test('unknown step: the known step before it, never a crash', () => {
 test('repair from lap 2', () => {
   assert.equal(boxOf(change({ laps: 1 })).repair, false)
   assert.equal(boxOf(change({ laps: 2 })).repair, true)
+})
+
+test('sent back by: the check and the first line of its reason', () => {
+  const back = (detail: string, p: Partial<Summary> = {}) =>
+    sentBack(change({ laps: 2, last: [ev('propose', 'back_to', detail), ev('propose', 'start')], ...p }))
+  assert.deepEqual(back('plan-review changes: task 3 has no test: add one\nmore'), { step: 'plan-review', why: 'task 3 has no test: add one' })
+  assert.deepEqual(back('ci--my-app fail: lint\nqa--my-app changes: bad'), { step: 'ci', why: 'lint' })
+  assert.deepEqual(back('preflight fail: '), { step: 'preflight', why: '' })
+  assert.deepEqual(back('something else'), { step: '', why: 'something else' })
+  // the newest one counts
+  assert.equal(sentBack(change({ laps: 3, last: [ev('apply', 'back_to', 'ci--a fail: old'), ev('apply', 'back_to', 'qa--a changes: new')] }))?.step, 'qa')
+  assert.equal(back('ci--a fail: x', { status: 'done' }), null)
+  assert.equal(back('ci--a fail: x', { laps: 1 }), null)
+  assert.equal(sentBack(change({ laps: 2, last: null })), null)
 })

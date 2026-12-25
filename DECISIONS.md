@@ -297,3 +297,10 @@ Old sandboxes keep the old settings: create them again. That deletes the explore
 
 The web page (D58) shows the work of the factory as a map, so the TUI does not need a second picture of it. Replaces D57.
 Tab `6`, its pictures, the terminal probe at the start and the mouse are removed. The other tabs and their keys do not change.
+
+## D61 · The map shows each send-back
+
+A box that went back on the top row used the yellow belt, against its arrows. Only the bottom row had a red belt.
+- **The top row has its own red belt**, with two exits: before Propose (from Plan review) and before Intake (from Preflight).
+- **The tooltip gives the reason** while the box is in repair: "Sent back by Plan review: …". The page reads it from the newest events, so the server does not change.
+- **A rerun from the Hub to a top-row step keeps the yellow belt.** It is your action, not a failed check.
