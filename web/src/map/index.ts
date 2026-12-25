@@ -6,7 +6,7 @@ import { buildWorld, LANE_Z, MAIN, PAD, redWay, stationAt, STATIONS } from './wo
 import './map.css'
 
 export type Station = 'explorer'|'intake'|'preflight'|'approval'|'propose'|'plan-review'|'apply'|'ci'|'gh-checks'|'qa'|'evidence'|'hub'|'merged'
-  |'lab'   // a place to click; no box goes there
+  |'lab'|'control'   // places to click; no box goes there
 export type Box = { id: string; label: string; size: 'quick'|'normal'|'large'; at: Station
   mode: 'work'|'queue'|'need'|'ready'; lane?: 'answer'|'merge'; repair: boolean }
 export type Pick = { box: string } | { station: Station }

@@ -26,7 +26,7 @@ export function createCamera(el: HTMLElement, signal: AbortSignal, still: () => 
   const full = () => {
     home = true
     const s = Math.max(20, Math.min(W / VIEW_W, H / VIEW_H))
-    // a narrow window cuts the right side, where the lab is, and not the first steps
+    // a narrow window cuts the right side, where the lab and the control room are, and not the first steps
     Object.assign(to, { x: Math.min(HOME_X, HOME_X - VIEW_W / 2 + W / 2 / s), z: -1.55, s })
     clamp()
   }

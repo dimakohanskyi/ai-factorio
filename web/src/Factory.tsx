@@ -63,7 +63,8 @@ export default function Factory() {
   const onPick = useRef((_: Pick) => {})
   onPick.current = (p) => {
     setTip(null)
-    if ('station' in p) setWin({ station: p.station })
+    // the control room has no station window: it opens the factory data
+    if ('station' in p) setWin(p.station === 'control' ? { cost: true } : { station: p.station })
     else if (changes?.some((c) => c.change === p.box)) setWin({ change: p.box })
     else if (tickets.includes(p.box)) setWin({ start: true, ticket: p.box })
   }
