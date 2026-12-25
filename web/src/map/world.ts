@@ -4,7 +4,7 @@ import { BRASS, DARK, MID, STEEL, makeCanvas, type Kit } from './models'
 import type { Station } from './index'
 
 const ZA = -4.9, ZT = -3, ZR = -1.6, ZB = 6, ZF = 7.9, XE = 15.5, XW = -17.5, XF = -16, XM = 24.2
-const P1 = '#4d8fd6', P2 = '#e0701a', P3 = '#5eb648', P4 = '#ffc53d', P5 = '#2fb5a5'
+const P1 = '#4d8fd6', P2 = '#e0701a', P3 = '#5eb648', P4 = '#ffc53d', P5 = '#2fb5a5', P6 = '#53b8ff'
 
 export type StationInfo = {
   name: string; role: string
@@ -33,6 +33,8 @@ export const STATIONS: Record<Station, StationInfo> = {
   merged: { name: 'Merged', role: 'Work is on main', x: 21.4, z: -5.2, belt: -5.2, color: P3, labelZ: -8.75, w: 3.2, d: 3.4 },
   // its own platform: no belt, because no ticket goes through the lab
   lab: { name: 'Lab', role: 'Tries new skills', x: 30.2, z: -.6, belt: NaN, color: P5, labelZ: -4.9, w: 3, d: 3.6 },
+  // its own platform too: it shows the data of the factory, it is not a step
+  control: { name: 'Control room', role: 'Cost, time, quality', x: 30.2, z: 8, belt: NaN, color: P6, labelZ: 4.85, w: 3, d: 2.4 },
 }
 export const LANE_Z = 5.42
 /** Offsets of the four places of a pad (approval, and each lane of the Hub). */
@@ -303,6 +305,16 @@ export function buildWorld(scene: THREE.Scene, kit: Kit): World {
     light(x - 1.2, 1.6, z + 1.4, 2.4, '#35e0c0', 'lab', .5)
     kit.stacks.push({ x: x + 1.75, y: 2.95, z: z - 1.5, driver: 'lab', size: .5 })
   }
+  { // control room: a wall screen and a desk; the screen is always on
+    const { x, z } = S.control
+    B(x, 0, z, 6, .3, 4.8, '#8a867d', { m: 'p', b: .12 }); B(x, .28, z, 5.4, .12, 4.2, '#5f6d6b', { b: .06 })
+    B(x, .38, z - 1, 4.4, 1.7, 1, '#5d6a73', { b: .1 }); B(x, .6, z - .47, 4, 1.3, .08, '#0d1216', { b: .02 })
+    ;[.35, .6, .45, .85, 1.1, .7, .95, .55, .8, .65, 1].forEach((q, i) => B(x - 1.7 + i * .34, .7, z - .42, .22, q, .03, i === 4 || i === 10 ? '#ffb547' : P6, { m: 'e', b: .01 }))
+    B(x, .38, z + .9, 4, .5, .9, MID, { b: .08 })
+    for (let i = 0; i < 10; i++) C(x - 1.53 + i * .34, .88, z + .9, .09, .06, i % 3 ? '#7dff6a' : '#ffcf4a', { m: 'e', s: 8 })
+    C(x + 2.45, .38, z - 1, .05, 1.9, STEEL); kit.lamp(x + 2.45, 2.28, z - 1, P6, 'always', 1.1)
+    light(x, 1.3, z, 4, P6, 'always', .35)
+  }
   const ship = part(() => {
     C(0, 0, 0, .6, .4, MID, { r2: .76, ao: 0 }); C(0, .4, 0, .8, 2.2, '#e3dfd4', { s: 28, ao: 0 }); C(0, 1.2, 0, .82, .28, '#c43a24', { s: 28, ao: 0 }); C(0, 2.6, 0, .8, .55, '#e3dfd4', { r2: .6, s: 28, ao: 0 }); C(0, 3.15, 0, .6, .65, '#c43a24', { r2: .1, s: 28, ao: 0 })
     for (let i = 0; i < 4; i++) { const a = i * 1.571 + .785; B(Math.cos(a) * .92, .08, Math.sin(a) * .92, .64, 1, .1, '#c43a24', { ry: -a, ao: 0 }) }
@@ -311,7 +323,7 @@ export function buildWorld(scene: THREE.Scene, kit: Kit): World {
 
   // inserters: they move the boxes between the belts and the machines
   for (const [id, s] of Object.entries(S)) {
-    if (id === 'merged' || id === 'lab') continue
+    if (id === 'merged' || id === 'lab' || id === 'control') continue
     const driver = id === 'approval' || id === 'hub' ? 'never' : id
     for (const o of id === 'qa' || id === 'apply' ? [-1.75, 1.75] : [0]) kit.inserter(s.x + o, s.belt - 1.2, driver)
   }
