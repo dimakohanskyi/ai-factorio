@@ -323,7 +323,13 @@ function Steps({ d, open, onPick, tick, active }: { d: Detail; open?: Run; onPic
                   const on = !!open && rs.includes(open)
                   const where = [d.repos.length > 1 && last.repo, laps > 1 && `round ${last.lap}`].filter(Boolean).join(', ')
                   return (
-                    <button key={`${last.lap}|${last.repo}`} className={`runb ${cellClass(last)}`} aria-expanded={on} onClick={() => onPick(on ? '' : runKey(last))}>
+                    <button key={`${last.lap}|${last.repo}`} className={`runb ${cellClass(last)}`} aria-expanded={on}
+                      onClick={(e) => {
+                        const li = e.currentTarget.closest('li')
+                        onPick(on ? '' : runKey(last))
+                        requestAnimationFrame(() => li?.lastElementChild?.scrollIntoView({ block: 'nearest' })) // the run opens below its row
+                      }}
+                    >
                       {where && `${where}: `}
                       {cellWord(last)}
                       {rs.length > 1 && ` ×${rs.length}`}
