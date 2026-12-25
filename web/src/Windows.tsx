@@ -1,6 +1,6 @@
 // The Hub, station, cost and start windows.
 import { useEffect, useState } from 'react'
-import { getJSON, type CostRow, type Costs, type Summary } from './api'
+import { enc, getJSON, getText, type CostRow, type Costs, type Lab, type Summary } from './api'
 import type { Station } from './map'
 import { boxOf } from './where'
 import { Card, STATIONS, bySince, num, stepName, usd, type Actions } from './ui'
@@ -143,6 +143,68 @@ export function StationWindow(props: {
       ) : (
         <Group title="Tickets here" list={here} onOpen={onOpen} />
       )}
+    </>
+  )
+}
+
+/** The skill lab, read only: a session needs a terminal, so the page gives the command. */
+export function LabWindow({ lab }: { lab: Lab | null }) {
+  const [file, setFile] = useState('')
+  const [text, setText] = useState('')
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!file) return
+    let old = false
+    setText('Loading…')
+    getText(`/api/lab/reports/${file.split('/').map(enc).join('/')}`)
+      .then((t) => !old && setText(t || 'The report is empty.'))
+      .catch((e) => !old && setText(`Cannot load the report: ${(e as Error).message}`))
+    return () => {
+      old = true
+    }
+  }, [file])
+  if (!lab) return <div className="in">Loading…</div>
+  if (file)
+    return (
+      <div className="in">
+        <button className="b" onClick={() => setFile('')}>
+          ‹ All reports
+        </button>
+        <h3 className="report">{file}</h3>
+        <pre tabIndex={0} aria-label="Report">{text}</pre>
+      </div>
+    )
+  return (
+    <>
+      <div className="in">
+        <p>
+          <b>{lab.busy ? 'A session runs now.' : 'No session runs.'}</b> The lab tries new skills in its own sandbox. No ticket goes through it.
+        </p>
+        <p>To start a session, run this command in a terminal:</p>
+        <div className="row tight">
+          <code className="cmd">factory lab</code>
+          {navigator.clipboard && (
+            <button className="b" onClick={() => navigator.clipboard.writeText('factory lab').then(() => setCopied(true), () => {})}>
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="in">
+        <h3>Skills ({lab.skills.length})</h3>
+        <p className={lab.skills.length ? 'text' : 'dim'}>{lab.skills.join(', ') || 'No skill in the lab.'}</p>
+      </div>
+      <div className="in">
+        <h3>Reports ({lab.reports.length})</h3>
+        {lab.reports.length === 0 && <p className="dim">No report.</p>}
+        <div className="list">
+          {lab.reports.map((r) => (
+            <button key={r.file} className="b report" onClick={() => setFile(r.file)}>
+              {r.date} {r.skill}: {r.file.slice(r.skill.length + 1, -3).replace(`-${r.date}`, '')}
+            </button>
+          ))}
+        </div>
+      </div>
     </>
   )
 }

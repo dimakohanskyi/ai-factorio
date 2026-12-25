@@ -1,9 +1,9 @@
 // The first page: the map, the top bar, the ticket bar and the windows.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { getJSON, type Summary } from './api'
+import { getJSON, type Lab, type Summary } from './api'
 import { createMap, type Pick, type Station } from './map'
 import { Ticket } from './Ticket'
-import { CostWindow, StartWindow, StationWindow } from './Windows'
+import { CostWindow, LabWindow, StartWindow, StationWindow } from './Windows'
 import { Card, STATIONS, bySince, needsYou, sizeColor, stateText, stepName, useActions, type Actions } from './ui'
 import { boxOf, sentBack, ticketBox } from './where'
 import './style.css'
@@ -14,6 +14,7 @@ type Tab = 'need' | 'work' | 'done'
 export default function Factory() {
   const [changes, setChanges] = useState<Summary[] | null>(null)
   const [tickets, setTickets] = useState<string[]>([])
+  const [lab, setLab] = useState<Lab | null>(null)
   const [store, setStore] = useState('')
   const [offline, setOffline] = useState(false)
   const [tick, setTick] = useState(0) // bumps when the open window may have new data
@@ -27,6 +28,7 @@ export default function Factory() {
   const load = useCallback(() => {
     getJSON<Summary[]>('/api/changes').then(setChanges).catch(() => setOffline(true))
     getJSON<string[]>('/api/tickets').then(setTickets).catch(() => {})
+    getJSON<Lab>('/api/lab').then(setLab).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -87,6 +89,8 @@ export default function Factory() {
   useEffect(() => {
     if (boxes) map.current?.update(boxes)
   }, [boxes])
+
+  useEffect(() => map.current?.setLab(!!lab?.busy), [lab])
 
   const statuses = useRef<Map<string, string> | null>(null) // null until the first load
   useEffect(() => {
@@ -203,6 +207,8 @@ export default function Factory() {
         <Dialog win={win} changes={list} actions={actions} offline={offline} onClose={() => setWin(null)} onOpen={(change) => setWin({ change })}>
           {'change' in win ? (
             <Ticket key={win.change} name={win.change} tick={tick} actions={actions} />
+          ) : 'station' in win && win.station === 'lab' ? (
+            <LabWindow lab={lab} />
           ) : 'station' in win ? (
             <StationWindow
               key={win.station}

@@ -6,6 +6,7 @@ import { buildWorld, LANE_Z, MAIN, PAD, redWay, stationAt, STATIONS } from './wo
 import './map.css'
 
 export type Station = 'explorer'|'intake'|'preflight'|'approval'|'propose'|'plan-review'|'apply'|'ci'|'gh-checks'|'qa'|'evidence'|'hub'|'merged'
+  |'lab'   // a place to click; no box goes there
 export type Box = { id: string; label: string; size: 'quick'|'normal'|'large'; at: Station
   mode: 'work'|'queue'|'need'|'ready'; lane?: 'answer'|'merge'; repair: boolean }
 export type Pick = { box: string } | { station: Station }
@@ -33,7 +34,7 @@ type Item = {
  * top left corner of el, and null when the pointer leaves a box. Throws when WebGL does not start.
  */
 export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHover?(id: string | null, x: number, y: number): void }):
-  { update(boxes: Box[]): void; launch(): void; setActive(on: boolean): void; destroy(): void } {
+  { update(boxes: Box[]): void; launch(): void; setLab(on: boolean): void; setActive(on: boolean): void; destroy(): void } {
   let ren: THREE.WebGLRenderer
   try {
     ren = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
@@ -228,6 +229,7 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
   /* ---------- what moves ---------- */
   let time = 0, rocket = -1, launchWaits = false
   const busy = new Set<string>()
+  let labOn = false
   type Puff = { x: number; y: number; z: number; age: number; size: number; steam: boolean }
   let puffs: Puff[] = []
   const puff = (x: number, y: number, z: number, size: number, steam = false) => { if (puffs.length < 400) puffs.push({ x, y, z, age: 0, size, steam }) }
@@ -240,7 +242,9 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
       if (it.resting && it.box.mode === 'work') busy.add(it.box.at)
       if (it.red) busy.add(it.red.driver)
     }
+    if (labOn) busy.add('lab')
     const calm = still()
+    world.labGlass.emissiveIntensity = labOn ? .85 + (calm ? 0 : .25 * Math.sin(time * 3)) : 0
     if (!calm) time += dt
     for (const p of kit.spin) if (!calm && busy.has(p.driver)) p.obj.rotation[p.axis] += p.speed * dt
     for (const i of kit.inserters) i.obj.rotation.y = !calm && busy.has(i.driver) ? (Math.max(-1, Math.min(1, Math.sin(time * 2.6 + i.phase) * 1.7)) * .5 + .5) * Math.PI : 0
@@ -312,7 +316,7 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
     const all = [...items.values()]
     for (const [id, s] of Object.entries(STATIONS) as [Station, (typeof STATIONS)[Station]][]) {
       const n = id === 'merged' ? 0 : all.filter(it => it.box.at === id).length
-      const text = n ? `${s.name} · ${n}` : s.name
+      const text = id === 'lab' && labOn ? `${s.name} · in use` : n ? `${s.name} · ${n}` : s.name
       tag('s-' + id, { station: id }, text, s.role, `${text}. ${s.role}.`, 'fmap-station', s.x, 0, s.labelZ).style.setProperty('--c', s.color)
     }
     for (const [lane, name, dx, color] of [['answer', 'To answer', -1.9, '#e0701a'], ['merge', 'To merge', 1.9, '#5eb648']] as const) {
@@ -408,6 +412,7 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
   return {
     update,
     launch() { if (!still() && !document.hidden) launchWaits = true },
+    setLab(on) { labOn = on },
     setActive: on => camera.setActive(on),
     destroy() {
       cancelAnimationFrame(frameId)

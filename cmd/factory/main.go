@@ -240,7 +240,7 @@ func run1(args []string) error {
 			cli = append(cli, "--fake-agent")
 		}
 		if cmd == "web" {
-			return web.Run(f, p, cli, *addr)
+			return web.Run(f, p, cli, labDir(f.Dir), *addr)
 		}
 		return tui.Run(f, p, cli)
 	}

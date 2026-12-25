@@ -4,7 +4,7 @@ import { BRASS, DARK, MID, STEEL, makeCanvas, type Kit } from './models'
 import type { Station } from './index'
 
 const ZA = -4.9, ZT = -3, ZR = -1.6, ZB = 6, ZF = 7.9, XE = 15.5, XW = -17.5, XF = -16, XM = 24.2
-const P1 = '#4d8fd6', P2 = '#e0701a', P3 = '#5eb648', P4 = '#ffc53d'
+const P1 = '#4d8fd6', P2 = '#e0701a', P3 = '#5eb648', P4 = '#ffc53d', P5 = '#2fb5a5'
 
 export type StationInfo = {
   name: string; role: string
@@ -31,6 +31,8 @@ export const STATIONS: Record<Station, StationInfo> = {
   evidence: low('Evidence', 'Reports on the PR', 10.7, P3),
   hub: { name: 'Hub', role: 'Work that waits for you', x: 19.3, z: 2.4, belt: ZB, color: P4, labelZ: .1, w: 3.85, d: 2.4 },
   merged: { name: 'Merged', role: 'Work is on main', x: 21.4, z: -5.2, belt: -5.2, color: P3, labelZ: -8.75, w: 3.2, d: 3.4 },
+  // its own platform: no belt, because no ticket goes through the lab
+  lab: { name: 'Lab', role: 'Tries new skills', x: 30.2, z: -.6, belt: NaN, color: P5, labelZ: -4.9, w: 3, d: 3.6 },
 }
 export const LANE_Z = 5.42
 /** Offsets of the four places of a pad (approval, and each lane of the Hub). */
@@ -72,7 +74,7 @@ export const redWay = (s: number, to: number) => {
   return { line: line([[x, ZA], [x, ZT], [exit, ZT], [exit, ZA]]), end: onTop(exit), driver: 'back-top' }
 }
 
-export type World = { ship: THREE.Group; silo: Pt; beltTextures: THREE.Texture[] }
+export type World = { ship: THREE.Group; silo: Pt; beltTextures: THREE.Texture[]; labGlass: THREE.MeshStandardMaterial }
 
 export function buildWorld(scene: THREE.Scene, kit: Kit): World {
   const { R, rr, cloud, texture, noise: [N1, N2, N3], add, cylinder, B, C, TOR, TX, part, light } = kit
@@ -147,7 +149,7 @@ export function buildWorld(scene: THREE.Scene, kit: Kit): World {
     const d = q.getImageData(0, 0, lw, lh)
     for (let i = 0; i < lw * lh; i++) {
       const x = i % lw / 4 - GW / 2 - 1.5, z = (i / lw | 0) / 4 - GH / 2 + 1.35
-      const e = Math.max(Math.abs(x - 1) - 24, Math.abs(z) - 11.05) / 3, v = d.data[i * 4] / 255 * .6 + e * .5 - .28
+      const e = Math.max(Math.abs(x - 5) - 28, Math.abs(z) - 11.05) / 3, v = d.data[i * 4] / 255 * .6 + e * .5 - .28
       d.data.set([72 + R() * 16, 78 + R() * 16, 36 + R() * 8, Math.max(0, Math.min(1, v * 4)) * 240], i * 4)
     }
     q.putImageData(d, 0, 0)
@@ -277,6 +279,30 @@ export function buildWorld(scene: THREE.Scene, kit: Kit): World {
       kit.lamp(p, 2.35, q, '#ff4a2e', 'always', 1.3)
     }
   }
+  // the Lab: glass tubes, a screen and gears; all of it is dark and still when no session runs
+  const labGlass = new THREE.MeshStandardMaterial({ color: '#33505a', emissive: '#35e0c0', emissiveIntensity: 0, transparent: true, opacity: .8, roughness: .1, metalness: .1 })
+  {
+    const { x, z } = S.lab
+    B(x, 0, z, 6, .3, 7.2, '#8a867d', { m: 'p', b: .12 }); B(x, .28, z, 5.4, .12, 6.6, '#5f6d6b', { b: .06 })
+    const glass = (g: THREE.BufferGeometry, gx: number, gy: number, gz: number) => {
+      const m = new THREE.Mesh(g, labGlass)
+      m.position.set(gx, gy, gz)
+      scene.add(m)
+    }
+    for (const o of [-1.75, 0, 1.75]) {
+      C(x + o, .38, z - 1.5, .82, .4, MID); TOR(x + o, .8, z - 1.5, .7, .08, P5)
+      glass(new THREE.CylinderGeometry(.6, .6, 1.7, 24), x + o, 1.63, z - 1.5)
+      C(x + o, 2.48, z - 1.5, .72, .24, STEEL); C(x + o, 2.72, z - 1.5, .2, .2, BRASS)
+      light(x + o, 1.6, z - 1.2, 3, '#35e0c0', 'lab', .5)
+    }
+    TX(x, 2.82, z - 1.5, .09, 3.5, BRASS)
+    B(x - .7, .38, z + 1.5, 3.1, .75, 1.5, '#99a0a4', { b: .1 }); B(x - 1.2, 1.12, z + 1, 1.7, 1, .2, DARK, { b: .05 })
+    glass(new THREE.BoxGeometry(1.45, .74, .06), x - 1.2, 1.62, z + 1.14)
+    C(x + .3, 1.12, z + 1.5, .22, .5, BRASS, { r2: .1 })
+    C(x + 1.8, .38, z + 1.4, .75, .5, MID); kit.gear(x + 1.8, .92, z + 1.4, .62, 1.6, 'lab'); kit.gear(x + 1.8, .92, z + .35, .36, -2.6, 'lab', BRASS)
+    light(x - 1.2, 1.6, z + 1.4, 2.4, '#35e0c0', 'lab', .5)
+    kit.stacks.push({ x: x + 1.75, y: 2.95, z: z - 1.5, driver: 'lab', size: .5 })
+  }
   const ship = part(() => {
     C(0, 0, 0, .6, .4, MID, { r2: .76, ao: 0 }); C(0, .4, 0, .8, 2.2, '#e3dfd4', { s: 28, ao: 0 }); C(0, 1.2, 0, .82, .28, '#c43a24', { s: 28, ao: 0 }); C(0, 2.6, 0, .8, .55, '#e3dfd4', { r2: .6, s: 28, ao: 0 }); C(0, 3.15, 0, .6, .65, '#c43a24', { r2: .1, s: 28, ao: 0 })
     for (let i = 0; i < 4; i++) { const a = i * 1.571 + .785; B(Math.cos(a) * .92, .08, Math.sin(a) * .92, .64, 1, .1, '#c43a24', { ry: -a, ao: 0 }) }
@@ -285,7 +311,7 @@ export function buildWorld(scene: THREE.Scene, kit: Kit): World {
 
   // inserters: they move the boxes between the belts and the machines
   for (const [id, s] of Object.entries(S)) {
-    if (id === 'merged') continue
+    if (id === 'merged' || id === 'lab') continue
     const driver = id === 'approval' || id === 'hub' ? 'never' : id
     for (const o of id === 'qa' || id === 'apply' ? [-1.75, 1.75] : [0]) kit.inserter(s.x + o, s.belt - 1.2, driver)
   }
@@ -293,7 +319,7 @@ export function buildWorld(scene: THREE.Scene, kit: Kit): World {
   for (const id of ['preflight', 'plan-review'] as const) kit.inserter(S[id].x, (ZA + ZT) / 2, 'back-top', true)
 
   /* ---------- the world outside the walls ---------- */
-  const inside = (x: number, z: number) => x > -21 && x < 28.5 && z > -13.3 && z < 11
+  const inside = (x: number, z: number) => x > -21 && x < 36 && z > -13.3 && z < 11
   for (let i = 0; i < 40; i++) {
     const x = rr(-43, 43), z = rr(-21, 21)
     if (inside(x, z)) continue
@@ -318,5 +344,5 @@ export function buildWorld(scene: THREE.Scene, kit: Kit): World {
     }
   }
   scene.add(kit.bake(kit.world))
-  return { ship, silo: { x: S.merged.x, z: S.merged.z }, beltTextures }
+  return { ship, silo: { x: S.merged.x, z: S.merged.z }, beltTextures, labGlass }
 }

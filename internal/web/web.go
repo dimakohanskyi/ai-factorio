@@ -34,18 +34,19 @@ type Server struct {
 	F      *config.Factory
 	P      *config.Pipeline
 	CLI    []string // argv that runs this factory with the same --store/--pipeline flags
+	Lab    string   // the skill lab folder of this store (D47)
 	Token  string   // every POST must carry it in X-Factory-Token
 	Assets fs.FS    // the built page (web/dist); nil or without index.html serves a hint
 }
 
 // Run serves on addr until the process ends.
-func Run(f *config.Factory, p *config.Pipeline, cli []string, addr string) error {
+func Run(f *config.Factory, p *config.Pipeline, cli []string, lab, addr string) error {
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {
 		return err
 	}
 	dist, _ := fs.Sub(ui.Dist, "dist")
-	s := &Server{F: f, P: p, CLI: cli, Token: hex.EncodeToString(b), Assets: dist}
+	s := &Server{F: f, P: p, CLI: cli, Lab: lab, Token: hex.EncodeToString(b), Assets: dist}
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return err
@@ -65,6 +66,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/changes/{name}/docs/{file...}", s.doc)
 	mux.HandleFunc("GET /api/tickets", s.tickets)
 	mux.HandleFunc("GET /api/costs", s.costs)
+	mux.HandleFunc("GET /api/lab", s.lab)
+	mux.HandleFunc("GET /api/lab/reports/{file...}", s.labReport)
 	mux.HandleFunc("GET /api/stream", s.stream)
 	mux.HandleFunc("POST /api/changes/{name}/{verb}", s.action)
 	mux.HandleFunc("POST /api/start", s.start)

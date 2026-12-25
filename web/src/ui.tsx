@@ -23,6 +23,7 @@ export const STATIONS: Record<Station, { name: string; role: string; who: string
   evidence: { name: 'Evidence', role: 'Reports on the PR', who: 'Script', steps: ['evidence', 'verdict'], reads: 'The QA report', writes: 'One PR comment' },
   hub: { name: 'Hub', role: 'Work that waits for you', who: 'You', steps: ['merge'] },
   merged: { name: 'Merged', role: 'Work that is done', who: 'Script', steps: [] },
+  lab: { name: 'Lab', role: 'Tries new skills', who: 'You and an agent', steps: [] },
 }
 
 export function age(ts: string) {
@@ -54,7 +55,7 @@ export function stateText(c: Pick<Summary, 'status' | 'waiting' | 'size' | 'queu
     if (c.waiting === 'gone') return 'The runner is gone'
     return 'Needs your help'
   }
-  if (c.queued && c.step === 'qa') return 'Waits for a QA lab'
+  if (c.queued && c.step === 'qa') return 'Waits for a QA slot'
   return `In ${c.step.split('+').map(stepName).join(' and ')}`
 }
 
