@@ -332,5 +332,6 @@ An edited `tickets/<id>.md` (D51): `resume` copies it into the change, records t
 `start`, `resume`, `approve`, `explore` and `lab` first run `git pull --ff-only origin <base>` in every factory.yaml repo that has `github:`, and stop if a checkout is not on `<base>` or the pull fails (not with `--fake-agent`).
 Global flag: `--store <path>` (default: `$DWIZARD_STORE`, else `../dwizard-store`).
 `factory web` reads the lab but does not change it (D61). `GET /api/lab`: `{busy, skills, reports: [{skill, file, date}]}`, newest report first. `GET /api/lab/reports/<skill>/<name>.md`: the text of one report. Only regular `.md` files in `reports/<skill>/` are served. All other paths, hidden names and symlinks give 404, because the lab can hold passwords.
+`GET /api/runs`: `{project, runs: [{at, project, change, step, repo, round, agent, model, mode, verdict, usd, credits, seconds, input, output, cache_read, cache_write, exit}]}`, the recorded agent runs of all projects, newest first; `project` is the one of this store. No log paths are sent. No database is an empty list.
 `factory tui` opens in the mode last picked with `M` for that store (`.dwizard/last-mode.yaml`); `--mode` and `$DWIZARD_MODE` win over it.
 Test flag: `--fake-agent` makes `sandbox.Run` write a canned result instead of calling sbx.

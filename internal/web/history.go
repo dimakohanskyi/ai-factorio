@@ -274,3 +274,42 @@ func (s *Server) costs(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, map[string][]costRow{"today": list(today), "all": list(all)})
 }
+
+// ── Runs ────────────────────────────────────────────────────────────────────
+
+// runRow is one stats.Row for the Run table. Log and Offset stay here: paths on the owner's disk.
+type runRow struct {
+	At         time.Time `json:"at"`
+	Project    string    `json:"project"`
+	Change     string    `json:"change"`
+	Step       string    `json:"step"`
+	Repo       string    `json:"repo"`
+	Round      int       `json:"round"`
+	Agent      string    `json:"agent"`
+	Model      string    `json:"model"`
+	Mode       string    `json:"mode"`
+	Verdict    string    `json:"verdict"`
+	USD        float64   `json:"usd"`
+	Credits    float64   `json:"credits"`
+	Seconds    float64   `json:"seconds"`
+	Input      int64     `json:"input"`
+	Output     int64     `json:"output"`
+	CacheRead  int64     `json:"cache_read"`
+	CacheWrite int64     `json:"cache_write"`
+	Exit       int       `json:"exit"`
+}
+
+// runs is GET /api/runs: the recorded agent runs of all projects (as in the TUI statistics), newest first.
+func (s *Server) runs(w http.ResponseWriter, r *http.Request) {
+	all, err := stats.Load(config.StatsFile()) // ponytail: all rows in one reply; page it if the table gets big
+	if err != nil {
+		http.Error(w, "cannot read the statistics", http.StatusInternalServerError) // err has the file path
+		return
+	}
+	out := []runRow{}
+	for _, x := range slices.Backward(all) {
+		out = append(out, runRow{x.At, x.Project, x.Change, x.Step, x.Repo, x.Round, x.Agent, x.Model, x.Mode, x.Verdict,
+			x.USD, x.Credits, x.Seconds, x.Input, x.Output, x.CacheRead, x.CacheWrite, x.Exit})
+	}
+	writeJSON(w, map[string]any{"project": stats.Project(s.F.Dir), "runs": out})
+}

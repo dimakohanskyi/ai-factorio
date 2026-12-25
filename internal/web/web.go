@@ -66,6 +66,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/changes/{name}/docs/{file...}", s.doc)
 	mux.HandleFunc("GET /api/tickets", s.tickets)
 	mux.HandleFunc("GET /api/costs", s.costs)
+	mux.HandleFunc("GET /api/runs", s.runs)
 	mux.HandleFunc("GET /api/lab", s.lab)
 	mux.HandleFunc("GET /api/lab/reports/{file...}", s.labReport)
 	mux.HandleFunc("GET /api/stream", s.stream)
