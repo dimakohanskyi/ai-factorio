@@ -38,6 +38,8 @@ on('many', () => set([...busy(), ...waiting(25), ...[1, 2, 3, 4, 5, 6].map(i => 
 on('few', () => set([...busy(), ...waiting(3)]))
 on('clear', () => set([]))
 on('launch', () => map.launch())
+let lab = false
+on('lab', () => map.setLab(lab = !lab))
 
 // hooks for the automatic checks
 Object.assign(window, {

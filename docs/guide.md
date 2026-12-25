@@ -211,6 +211,8 @@ Every phase reads `answers.md`. They stay in the store, not in the PR comment (D
 - **The map.** Stations are the steps of the pipeline. The Hub holds the work that waits for you: to answer, or to merge. A done ticket leaves by rocket.
   A box that a check sends back takes the red belt of its row. While it is in repair, its tooltip says which check sent it back and why.
   A box label is the ticket id. A place shows the longest wait first and counts the rest as `+N`.
+- **The Lab** has its own platform, with no belt. Its lights and machines are on only while a `factory lab` session runs.
+  A click shows its skills, its reports and the command. The page is read only here: a session needs a terminal.
 - **Camera.** Mouse wheel: zoom. Drag, `W A S D` or arrows: move. `0`: full view.
 - **Top bar:** the store, the next ticket that needs you, Start ticket, Costs, Board. **Bottom bar:** Needs you, In work, Merged (all done tickets, with search).
 - The map needs WebGL. Without it, the lists and windows still work. The page loads nothing from the internet.

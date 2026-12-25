@@ -61,6 +61,7 @@ export type Detail = Omit<Summary, 'runs'> & { steps: Step[]; events: Event[] | 
 
 export type CostRow = { step: string; cost_usd: number; credits: number; rework_usd: number; rework_credits: number }
 export type Costs = { today: CostRow[]; all: CostRow[] } // GET /api/costs
+export type Lab = { busy: boolean; skills: string[]; reports: { skill: string; file: string; date: string }[] } // GET /api/lab
 // GET /api/changes/{name}/log/{step}?repo=&round=   round is optional
 
 // The token comes once in the URL (?token=, printed by `factory web`) and stays in sessionStorage.

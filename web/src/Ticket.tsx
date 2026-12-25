@@ -6,14 +6,14 @@ import { Bars } from './Windows'
 import { age, changePath, dur, num, stateText, stepName, usd, type Actions } from './ui'
 
 const runKey = (r: Run) => `${r.step}|${r.repo}|${r.round}`
-/** How long a run took. 0 when there is nothing to show: it waits for a lab, or you accepted it. */
+/** How long a run took. 0 when there is nothing to show: it waits for a slot, or you accepted it. */
 const time = (r: Run) => {
   if (r.queued || r.state === 'accepted') return 0
   const end = r.end ? Date.parse(r.end) : r.state === 'running' ? Date.now() : NaN
   return end - Date.parse(r.start) || 0
 }
 const cellWord = (r: Run) =>
-  r.queued ? 'waits for a QA lab'
+  r.queued ? 'waits for a QA slot'
     : r.state === 'running' ? 'now'
     : r.state === 'accepted' ? 'accepted by you'
     : r.state === 'pass' ? 'done'

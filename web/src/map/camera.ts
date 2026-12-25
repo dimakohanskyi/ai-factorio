@@ -7,12 +7,13 @@ const MOVE: Record<string, [number, number]> = {
   KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1],
   KeyA: [1, 0], ArrowLeft: [1, 0], KeyD: [-1, 0], ArrowRight: [-1, 0],
 }
-const VIEW_W = 51, VIEW_H = 24.3   // the part of the world that "Full view" shows
+const VIEW_W = 55, VIEW_H = 24.3   // the part of the world that "Full view" shows
+const HOME_X = 6.75
 
 export function createCamera(el: HTMLElement, signal: AbortSignal, still: () => boolean) {
   const cam3 = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 300)
-  const cam = { x: 6, z: -2.4, s: 30 }   // what you see now; s is pixels for one world unit
-  const to = { x: 3.5, z: -1.55, s: 30 }   // where it goes
+  const cam = { x: 9, z: -2.4, s: 30 }   // what you see now; s is pixels for one world unit
+  const to = { x: HOME_X, z: -1.55, s: 30 }   // where it goes
   let W = 1, H = 1, home = true, active = true, far = 0, gap = 0, drag = false
   const held = new Set<string>(), pointers = new Map<number, [number, number]>()
 
@@ -24,7 +25,9 @@ export function createCamera(el: HTMLElement, signal: AbortSignal, still: () => 
   }
   const full = () => {
     home = true
-    Object.assign(to, { x: 3.5, z: -1.55, s: Math.max(20, Math.min(W / VIEW_W, H / VIEW_H)) })
+    const s = Math.max(20, Math.min(W / VIEW_W, H / VIEW_H))
+    // a narrow window cuts the right side, where the lab is, and not the first steps
+    Object.assign(to, { x: Math.min(HOME_X, HOME_X - VIEW_W / 2 + W / 2 / s), z: -1.55, s })
     clamp()
   }
   // the point under the cursor stays under the cursor
