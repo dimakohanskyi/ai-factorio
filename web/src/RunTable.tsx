@@ -90,7 +90,7 @@ export function RunsWindow({ tick, changes }: { tick: number; changes: Summary[]
   )
 
   return (
-    <div className="full runs">
+    <div className="full run-table">
       {failed}
       <div className="row">
         <Seg label="Period" value={days} options={PERIODS} onChange={setDays} />

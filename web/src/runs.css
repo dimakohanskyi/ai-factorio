@@ -1,5 +1,5 @@
 /* The Run table, inside a window of the map page. */
-.fx .runs {
+.fx .run-table {
   .row { gap: var(--g3); margin: 0 0 var(--g2); }
   .seg { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; background: var(--inset); }
   .seg .b { background: none; }

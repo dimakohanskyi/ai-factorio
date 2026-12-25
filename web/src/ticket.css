@@ -1,0 +1,43 @@
+/* The ticket window: one size for every tab, only the content of a tab scrolls. */
+:where(.fx) {
+  .win.tk { width: min(600px, 100% - 24px); }
+  .tk .box { height: min(460px, 100dvh - 24px); }
+  .tk .body { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .tk .top h2 small { display: block; font-size: var(--t1); font-weight: 400; color: var(--soft); }
+  .tk .top h2 .need { color: #ffc27a; font-weight: 700; }
+
+  .tabs { display: flex; flex: none; border-bottom: 1px solid var(--line); }
+  .tabs button { min-height: var(--h); padding: var(--g1) var(--g3); border: 0; border-bottom: 2px solid transparent; background: none;
+    color: var(--soft); font: 600 var(--t2)/1.2 var(--f); cursor: pointer; }
+  .tabs button:hover { color: #fff; }
+  .tabs button[aria-selected='true'] { color: #fff; border-bottom-color: var(--o); }
+  .tabs button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+  .panel { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--g3); }
+  .panel[hidden] { display: none; }
+  .panel > * { flex: none; }
+  .panel:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+  .panel p, .panel h3 { margin: 0 0 var(--g1); }
+  .panel h3 { font-size: var(--t2); font-weight: 600; line-height: 1.25; }
+  .panel > p { margin: 0; }
+  .panel .ask .text { max-height: 96px; }
+  .meta { display: flex; flex-wrap: wrap; gap: var(--g1) var(--g3); color: var(--soft); font-size: var(--t1); }
+  .more summary { min-height: var(--h); line-height: var(--h); font-weight: 600; cursor: pointer; }
+
+  .step { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: var(--g2); align-items: center; }
+  .runs { display: flex; flex-wrap: wrap; gap: 2px; }
+  .step + .in { margin-top: var(--g1); }
+  .runb { min-height: var(--h); padding: 2px var(--g2); border: 0; background: #39632d; color: #fff; font: 600 var(--t1)/1.2 var(--f); cursor: pointer; }
+  .runb.fail { background: #a5301d; }
+  .runb.halted { background: var(--line); }
+  .runb.accepted { background: #2d5a6b; }
+  .runb.now { background: var(--o); color: var(--inset); }
+  .runb:hover { filter: brightness(1.2); }
+  .runb:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+  .runb[aria-expanded='true'] { outline: 2px solid #fff; outline-offset: -2px; }
+
+  /* the log scrolls by itself, so that it can follow; a document scrolls with its tab */
+  .panel pre { max-height: none; }
+  .panel pre[tabindex] { max-height: 200px; }
+  .tk .events { max-height: none; }
+}
