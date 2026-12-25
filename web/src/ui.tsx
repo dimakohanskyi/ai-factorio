@@ -24,6 +24,7 @@ export const STATIONS: Record<Station, { name: string; role: string; who: string
   hub: { name: 'Hub', role: 'Work that waits for you', who: 'You', steps: ['merge'] },
   merged: { name: 'Merged', role: 'Work that is done', who: 'Script', steps: [] },
   lab: { name: 'Lab', role: 'Tries new skills', who: 'You and an agent', steps: [] },
+  control: { name: 'Control room', role: 'Cost, time, quality', who: 'You', steps: [] },
 }
 
 export function age(ts: string) {
