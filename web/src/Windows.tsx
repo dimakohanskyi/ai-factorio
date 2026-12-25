@@ -1,4 +1,4 @@
-// The Hub, station, cost and start windows.
+// The Hub, station, lab and start windows.
 import { useEffect, useState } from 'react'
 import { enc, getJSON, getText, type CostRow, type Costs, type Lab, type Summary } from './api'
 import type { Station } from './map'
@@ -48,21 +48,6 @@ function useCosts(tick: number) {
       .catch((e) => setError((e as Error).message))
   }, [tick])
   return { costs, error }
-}
-
-export function CostWindow({ tick }: { tick: number }) {
-  const { costs, error } = useCosts(tick)
-  if (!costs) return <div className="in">{error ? `Cannot load the costs: ${error}` : 'Loading…'}</div>
-  return (
-    <>
-      {([['Today', costs.today], ['All time', costs.all]] as const).map(([title, rows]) => (
-        <div key={title} className="in">
-          <h3>{title}</h3>
-          {rows?.length ? <Bars rows={rows} /> : <p className="dim">No cost data.</p>}
-        </div>
-      ))}
-    </>
-  )
 }
 
 function Group({ title, list, onOpen }: { title: string; list: Summary[]; onOpen: (name: string) => void }) {
