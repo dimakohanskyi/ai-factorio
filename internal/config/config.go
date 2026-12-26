@@ -34,7 +34,7 @@ type Factory struct {
 	MCP       map[string][]string `yaml:"mcp"`      // optional: server name in `sbx mcp ls` -> sandboxes that get it (D52)
 	Network   map[string][]string `yaml:"network"`  // optional: sandbox -> hosts it may reach, host or host:port (D59)
 	Setup     map[string]string   `yaml:"setup"`    // optional: builder, checker -> root shell commands that install the project's tools (D59)
-	Telegram  *Telegram           `yaml:"telegram"` // optional: notifications also go to a Telegram bot
+	Telegram  *Telegram           `yaml:"telegram"` // optional: notifications go to a Telegram bot
 	Theme     string              `yaml:"theme"`    // TUI colors: auto (from the terminal background, the default) | dark | light
 	QASlots   int                 `yaml:"qa_slots"` // how many `queue: true` steps run at once on this Mac, all stores together (D56)
 	Dir       string              `yaml:"-"`        // store dir, absolute

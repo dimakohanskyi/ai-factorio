@@ -42,7 +42,7 @@ agents:
 #     budget:    { change_credits: 300 }
 # mode: claude
 
-# Optional: every notification (also shown as a macOS one) goes to a Telegram bot too.
+# Optional: notifications go to a Telegram bot. Without this block there are none.
 # The token: either `token:` here (do not commit this file then) or token_env: the NAME of an env var that holds it.
 # token: wins. Create the bot with @BotFather.
 # telegram: { token: "123456:ABC...", chat_id: 123456789 }

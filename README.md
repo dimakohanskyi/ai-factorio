@@ -135,16 +135,13 @@ You can also let an agent write the ticket with you: `./bin/factory explore`.
 
 The factory tells you when it needs you (approve, answer, merge), when a run is stuck, when work goes back for repair, when the explorer answers a question for you, and when a change is done.
 
-- **macOS:** a desktop notification, with no setup. If none appears, allow notifications for *Script Editor* in System Settings.
-- **Telegram (optional, any system):** create a bot with [@BotFather](https://t.me/BotFather), send it a message, and add to your store's `factory.yaml`:
+Notifications go to Telegram only. Without a `telegram:` block you get none. To set it up, create a bot with [@BotFather](https://t.me/BotFather), send it a message, and add to your store's `factory.yaml`:
 
-  ```yaml
-  telegram: { token_env: FACTORY_TG_TOKEN, chat_id: 123456789 }
-  ```
+```yaml
+telegram: { token_env: FACTORY_TG_TOKEN, chat_id: 123456789 }
+```
 
-  Set `FACTORY_TG_TOKEN` in the shell that starts the factory. Your `chat_id` is in `https://api.telegram.org/bot<token>/getUpdates`.
-
-Linux has no desktop notification: use Telegram. A notification that cannot be sent is dropped without an error.
+Set `FACTORY_TG_TOKEN` in the shell that starts the factory. Your `chat_id` is in `https://api.telegram.org/bot<token>/getUpdates`. A notification that cannot be sent is dropped without an error.
 
 ## Read more
 

@@ -100,7 +100,7 @@ make tui                                      # opens on Home (0): ticket board,
 
 Before `start`, `resume`, `approve`, `explore` and `lab`, each repo in `factory.yaml` with `github:` is pulled (`git pull --ff-only`), so agents never plan on old code. It stops if a checkout is not on its `base` branch or the pull fails.
 
-A run stops and waits for you in four cases, each with a macOS notification (and a Telegram message, if `telegram:` is set in `factory.yaml`; also sent: change done, and a step sent back to an earlier one):
+A run stops and waits for you in four cases, each with a Telegram message, if `telegram:` is set in `factory.yaml` (also sent: change done, and a step sent back to an earlier one):
 1. **Intake and preflight passed:** read `changes/<c>/intake.md`, then `approve`. Preflight runs build and lint once on the base branch, so the approved checks have run (D44).
 2. **Intake found the ticket unclear:** its questions are in the result; fix the ticket or `resume --answer`.
 3. **Escalation:** rounds or budget used up, a reviewer says `needs-human`, or an agent failed.

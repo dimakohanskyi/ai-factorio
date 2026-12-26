@@ -327,3 +327,8 @@ A new user had to make a sibling folder, copy two files, edit paths by hand and 
 - **Each store can have a ticket prefix.** Ids such as `T-1` repeat across stores. Without a prefix, ids stay `T-<n>`.
 - **A command never guesses the store.** `tui` and `web` ask. Others find it by prefix, ticket or change name, and stop if two match. The last choice is only a preselection, so a ticket cannot start in the wrong project.
 - **`skillsets:` is optional.** It defaults to the factory's own.
+
+## D64 · No desktop notification
+
+The user does not want the macOS one (`osascript`).
+- **Telegram is the only notification channel.** Without a `telegram:` block in `factory.yaml` there are no notifications.

@@ -71,7 +71,7 @@ Read the repo, then edit `stores/<name>/factory.yaml`. `factory.example.yaml` sh
 
 ## 7. Check and hand over
 
-- Say how notifications work: on macOS a desktop notification with no setup; on Linux only Telegram (README, "Notifications").
+- Say how notifications work: only Telegram; without a `telegram:` block there are none (README, "Notifications").
 - `./bin/factory status --store <name>` must end without an error. It reads the config; it does not test the
   sandboxes or the sign-ins inside them.
 - The checkout must be on its base branch, or `start` stops. Say so if it is not.
