@@ -66,9 +66,10 @@ The agent follows [the setup instructions](.claude/skills/factory-setup/SKILL.md
 
 You need:
 
-- A Mac with 16 GB of memory. The three sandboxes can use up to 11.5 GB.
+- A Mac with Apple silicon and macOS 14 or later. Ubuntu 24.04 or later (with KVM) should work, but is not tested. Windows is not supported.
+- 16 GB of memory. The three sandboxes can use up to 11.5 GB.
 - [Go](https://go.dev/dl/) 1.27 and [Node.js](https://nodejs.org) (for the web page).
-- Docker's `sbx`: `brew install docker/tap/sbx`.
+- Docker's `sbx`: on a Mac `brew trust docker/tap && brew install docker/tap/sbx`; on Linux see [Docker's install page](https://docs.docker.com/sandboxes-cli/install/).
 - The [GitHub CLI](https://cli.github.com), and a Copilot or Claude account.
 
 **1. Get the code and build it**
@@ -129,6 +130,21 @@ Start the ticket there, or run `./bin/factory start APP-1`. The first run is slo
 You can also let an agent write the ticket with you: `./bin/factory explore`.
 
 **More projects:** run `init` again. `web` and `tui` ask which project to open. A command such as `start APP-1` finds the project by the prefix.
+
+## Notifications
+
+The factory tells you when it needs you (approve, answer, merge), when a run is stuck, when work goes back for repair, when the explorer answers a question for you, and when a change is done.
+
+- **macOS:** a desktop notification, with no setup. If none appears, allow notifications for *Script Editor* in System Settings.
+- **Telegram (optional, any system):** create a bot with [@BotFather](https://t.me/BotFather), send it a message, and add to your store's `factory.yaml`:
+
+  ```yaml
+  telegram: { token_env: FACTORY_TG_TOKEN, chat_id: 123456789 }
+  ```
+
+  Set `FACTORY_TG_TOKEN` in the shell that starts the factory. Your `chat_id` is in `https://api.telegram.org/bot<token>/getUpdates`.
+
+Linux has no desktop notification: use Telegram. A notification that cannot be sent is dropped without an error.
 
 ## Read more
 

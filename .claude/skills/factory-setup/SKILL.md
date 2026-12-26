@@ -21,12 +21,12 @@ already done. Run commands from the root of this repository.
 
 | Check | If missing |
 |---|---|
-| `uname` is Darwin | Stop: the factory needs a Mac. |
-| `sysctl -n hw.memsize` | Under 16 GB: say that the sandboxes can use 11.5 GB, and ask whether to go on. |
+| `uname -sm` | macOS on Apple silicon (14 or later): go on. Ubuntu 24.04 or later with KVM: say that it is not tested, and ask. Anything else: stop, it is not supported. |
+| Memory: `sysctl -n hw.memsize` (macOS), `free -b` (Linux) | Under 16 GB: say that the sandboxes can use 11.5 GB, and ask whether to go on. |
 | `go version` (1.27 or newer) | https://go.dev/dl/ |
 | `node -v` | https://nodejs.org |
-| `gh --version` | `brew install gh` |
-| `sbx version` | `brew install docker/tap/sbx` |
+| `gh --version` | macOS: `brew install gh`. Linux: https://cli.github.com |
+| `sbx version` | macOS: `brew trust docker/tap`, then `brew install docker/tap/sbx`. Linux: https://docs.docker.com/sandboxes-cli/install/ |
 
 ## 2. Build
 
@@ -71,6 +71,7 @@ Read the repo, then edit `stores/<name>/factory.yaml`. `factory.example.yaml` sh
 
 ## 7. Check and hand over
 
+- Say how notifications work: on macOS a desktop notification with no setup; on Linux only Telegram (README, "Notifications").
 - `./bin/factory status --store <name>` must end without an error. It reads the config; it does not test the
   sandboxes or the sign-ins inside them.
 - The checkout must be on its base branch, or `start` stops. Say so if it is not.
