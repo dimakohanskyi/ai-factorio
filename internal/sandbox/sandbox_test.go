@@ -380,7 +380,7 @@ func TestExploreSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	// reserved Ids count: T-5 is taken by conversation 2, so the next is T-6, not T-3
-	if got := NextTicketID(store); got != "T-6" {
+	if got := NextTicketID(store, ""); got != "T-6" {
 		t.Errorf("next ticket id: %s, want T-6", got)
 	}
 	got, err := ListExplore(store)
@@ -462,7 +462,7 @@ func TestForkAndExploreLookup(t *testing.T) {
 	}
 	os.MkdirAll(filepath.Join(store, "tickets"), 0o755)
 	os.WriteFile(filepath.Join(store, "tickets", "T-2-3.md"), nil, 0o644)
-	if got := NextTicketID(store); got != "T-3" {
+	if got := NextTicketID(store, ""); got != "T-3" {
 		t.Errorf("next ticket id: %s, want T-3", got)
 	}
 	if LockHeld(store, 1) {

@@ -19,7 +19,8 @@ import (
 
 type Factory struct {
 	Version   int                 `yaml:"version"`
-	Skillsets string              `yaml:"skillsets"`
+	Skillsets string              `yaml:"skillsets"` // empty: the skillsets/ folder of the factory
+	Prefix    string              `yaml:"prefix"`    // ticket Ids are <prefix>-<n>; empty means T
 	Skillset  string              `yaml:"skillset"`
 	Agents    map[string]Agent    `yaml:"agents"`
 	Sandboxes map[string]Sandbox  `yaml:"sandboxes"` // optional per sandbox (thinker, builder, checker): agent, cpus, memory
@@ -33,7 +34,7 @@ type Factory struct {
 	MCP       map[string][]string `yaml:"mcp"`      // optional: server name in `sbx mcp ls` -> sandboxes that get it (D52)
 	Network   map[string][]string `yaml:"network"`  // optional: sandbox -> hosts it may reach, host or host:port (D59)
 	Setup     map[string]string   `yaml:"setup"`    // optional: builder, checker -> root shell commands that install the project's tools (D59)
-	Telegram  *Telegram           `yaml:"telegram"` // optional: notifications also go to a Telegram bot
+	Telegram  *Telegram           `yaml:"telegram"` // optional: notifications go to a Telegram bot
 	Theme     string              `yaml:"theme"`    // TUI colors: auto (from the terminal background, the default) | dark | light
 	QASlots   int                 `yaml:"qa_slots"` // how many `queue: true` steps run at once on this Mac, all stores together (D56)
 	Dir       string              `yaml:"-"`        // store dir, absolute
@@ -192,6 +193,9 @@ func LoadFactoryMode(storeDir, mode string) (*Factory, error) {
 	if f.QASlots < 1 {
 		return nil, fmt.Errorf("factory.yaml: qa_slots %d, want 1 or more", f.QASlots)
 	}
+	if f.Prefix != "" && !PrefixName.MatchString(f.Prefix) {
+		return nil, fmt.Errorf("factory.yaml: prefix %q, want capital letters and digits, such as APP", f.Prefix)
+	}
 	if err := f.checkMCP(); err != nil {
 		return nil, fmt.Errorf("factory.yaml: %w", err)
 	}
@@ -205,11 +209,16 @@ func LoadFactoryMode(storeDir, mode string) (*Factory, error) {
 		return nil, fmt.Errorf("factory.yaml: %w", err)
 	}
 	f.Dir = dir
-	if f.Skillsets != "" && !filepath.IsAbs(f.Skillsets) {
+	if f.Skillsets == "" {
+		f.Skillsets = filepath.Join(Root, "skillsets")
+	} else if !filepath.IsAbs(f.Skillsets) {
 		f.Skillsets = filepath.Join(dir, f.Skillsets)
 	}
 	return &f, nil
 }
+
+// PrefixName is a valid prefix: of factory.yaml.
+var PrefixName = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,9}$`)
 
 var mcpName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
 

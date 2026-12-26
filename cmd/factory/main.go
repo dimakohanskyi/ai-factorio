@@ -11,7 +11,6 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"dwizard-factory/internal/config"
@@ -23,6 +22,8 @@ import (
 
 const usage = `usage:
   factory stats [import]   cost and model statistics of all stores; import reads the old agent logs
+  factory init <name> --repo <path> [--agent claude|copilot] [--prefix APP]
+                           create a store in stores/<name>
   factory start <ticket-id> [--change <name>] [--repos a,b]
   factory status [<change>]
   factory approve <change> [--note ..]
@@ -37,7 +38,7 @@ const usage = `usage:
   factory prune                    free docker space in this store's sandboxes (also runs when a change is done)
   factory tui
   factory web [--addr 127.0.0.1:7070]   local web page over the store
-global flags (any position): --store <path>  --mode <name>  --pipeline <path>  --fake-agent`
+global flags (any position): --store <name|path>  --mode <name>  --pipeline <path>  --fake-agent`
 
 func main() {
 	if err := run1(os.Args[1:]); err != nil {
@@ -52,13 +53,15 @@ func run1(args []string) error {
 	}
 	cmd := args[0]
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
-	store := fs.String("store", "", "store folder (default $DWIZARD_STORE, else ../dwizard-store)")
+	store := fs.String("store", "", "store name or folder (default: $DWIZARD_STORE, else found in the configured stores)")
 	pipeline := fs.String("pipeline", "", "pipeline.yaml (default: the one in the factory source tree)")
 	mode := fs.String("mode", "", "mode from factory.yaml modes: (default $DWIZARD_MODE, else mode: in the file)")
 	fake := fs.Bool("fake-agent", false, "write canned results instead of running agents")
 	change := fs.String("change", "", "change name")
 	repos := fs.String("repos", "", "comma-separated target repos")
-	repo := fs.String("repo", "", "target repo")
+	repo := fs.String("repo", "", "target repo; init: the folder of your checkout")
+	agent := fs.String("agent", "", "init: claude or copilot")
+	prefix := fs.String("prefix", "", "init: ticket prefix")
 	note := fs.String("note", "", "note for the next agent step")
 	from := fs.String("from", "", "restart at this step")
 	answer := fs.String("answer", "", "answer for the next agent step")
@@ -78,20 +81,23 @@ func run1(args []string) error {
 		return ""
 	}
 
-	if cmd == "tui" && *store == "" {
-		// several configured stores (.dwizard/stores.yaml): ask which project the board opens
-		s, err := chooseStore()
+	if cmd == "init" { // before the store choice: it makes a new one
+		if arg(0) == "" || *repo == "" {
+			return fmt.Errorf("init: give <name> and --repo <path>\n%s", usage)
+		}
+		return initStore(os.Stdin, os.Stdout, initOpts{Name: arg(0), Repo: *repo, Agent: *agent, Prefix: *prefix})
+	}
+	asked := *store // --store as typed, before the defaults
+	if cmd != "stats" {
+		key := arg(0)
+		if cmd == "try" {
+			key = *change
+		}
+		s, err := resolveStore(cmd, *store, key)
 		if err != nil {
 			return err
 		}
 		*store = s
-	}
-	asked := *store // --store as typed, before the defaults
-	if *store == "" {
-		*store = os.Getenv("DWIZARD_STORE")
-	}
-	if *store == "" {
-		*store = "../dwizard-store"
 	}
 	if *pipeline == "" {
 		*pipeline = defaultPipeline()
@@ -100,6 +106,13 @@ func run1(args []string) error {
 		}
 	}
 	if cmd == "stats" { // before the store loads: the database holds all stores
+		if asked != "" {
+			s, err := resolveStore(cmd, asked, "")
+			if err != nil {
+				return err
+			}
+			asked = s
+		}
 		return showStats(asked, arg(0))
 	}
 	m := *mode
@@ -129,7 +142,7 @@ func run1(args []string) error {
 		return err
 	}
 	sandbox.NamePrefix = sandbox.PrefixFor(f.Dir, f.ModeName) // one set of sandboxes per store: their mounts are fixed at creation
-	sandbox.Host.Store, sandbox.Host.Skillsets = f.Dir, f.Skillsets
+	sandbox.Host.Store, sandbox.Host.Skillsets, sandbox.Host.Prefix = f.Dir, f.Skillsets, f.Prefix
 	sandbox.Host.MCP, sandbox.Host.Network, sandbox.Host.Setup = f.MCP, f.Network, f.Setup
 	sandbox.Host.Repos = map[string]sandbox.Repo{}
 	for name, rp := range f.Repos {
@@ -301,9 +314,5 @@ func labDir(store string) string {
 	return filepath.Join(filepath.Dir(defaultPipeline()), "lab", filepath.Base(store))
 }
 
-// defaultPipeline is pipeline.yaml at the root of the source tree this binary was built from.
-// ponytail: works for `go run` / `go build` on this machine; pass --pipeline for a moved binary.
-func defaultPipeline() string {
-	_, file, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(file), "..", "..", "pipeline.yaml")
-}
+// defaultPipeline is pipeline.yaml of the factory source tree.
+func defaultPipeline() string { return filepath.Join(config.Root, "pipeline.yaml") }

@@ -1,6 +1,6 @@
 # Explorer role
 
-Copy this text into the AGENTS.md of the store (`dwizard-store/AGENTS.md`). The explorer session reads it.
+This text is the AGENTS.md of a store (`factory init` copies it). The explorer session reads it.
 
 You own the feature from idea to merge. You lead the whole cycle and you make the decisions.
 
@@ -16,8 +16,8 @@ You own the feature from idea to merge. You lead the whole cycle and you make th
 - Keep your decisions in the ticket under `## Decisions`.
 - When you resume, read `answers.md` to see what is already agreed.
 
-One conversation can write several tickets. Your reserved Id is the first (`T-19`); the others are `T-19-2`,
-`T-19-3`. Split only work that can be built, tested and merged on its own. Show the full list and the start
+One conversation can write several tickets. Your reserved Id is the first (for example `APP-19`); the others are `APP-19-2`,
+`APP-19-3`. Split only work that can be built, tested and merged on its own. Show the full list and the start
 order, and write the files after one yes from the owner.
 
 Write a `QA: light` or `QA: stack` line in each ticket. `stack` = runtime behavior changes, so QA starts a minimal

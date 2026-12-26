@@ -70,14 +70,21 @@ The PR's code runs in the `checker` sandbox, which has your GitHub access: revie
 
 Statistics: every agent run adds one row (model, step, cost, tokens, verdict) to `.dwizard/stats.db`. `factory stats` prints the cost for each step and compares models; `factory stats import` first reads the old agent logs; the TUI shows the same on tab `5`.
 
-Stores: list them in `.dwizard/stores.yaml` in this repo (git-ignored; `$DWIZARD_HOME` sets another folder) (`stores: {name: /path/to/store}`). `factory tui` without `--store` then asks which one to open and remembers the last choice (`.dwizard/last-store`). `$DWIZARD_STORE` is offered too. Each store has its own sandboxes, named `dwizard-<store folder>-<key>`.
+Stores: `factory init <name> --repo <path>` makes one in `stores/<name>/` (git-ignored). A store kept in another place goes in `.dwizard/stores.yaml` (`stores: {name: /path/to/store}`; `$DWIZARD_HOME` sets another folder for that file). Each store has its own sandboxes, named `dwizard-<store folder>-<key>`.
+
+Which store a command uses:
+
+1. `--store`: a store name or a folder.
+2. `tui` and `web` ask, if there are several, with the last choice preselected. `$DWIZARD_STORE` is offered too.
+3. Other commands: `$DWIZARD_STORE`, else the only store.
+4. With several stores, `start` finds the store by the ticket prefix (`prefix:` in `factory.yaml`), else by the ticket file. `status <change>`, `approve`, `resume` and the other change commands find it by the change name. If two stores match, give `--store`. `explore`, `lab`, `prune` and `status` without a change always need it.
+5. With no store at all: `../dwizard-store`.
 
 ```bash
 go build -o bin/factory ./cmd/factory
-export DWIZARD_STORE=../dwizard-store        # or pass --store
 
-./bin/factory start T-1                       # ticket file: $DWIZARD_STORE/tickets/T-1.md
-./bin/factory status                          # all changes; `status <change>` for one
+./bin/factory start APP-1                     # ticket file: <store>/tickets/APP-1.md
+./bin/factory status                          # all changes of one store; `status <change>` for one
 ./bin/factory approve <change>                # pass the intake gate
 ./bin/factory resume <change> [--answer "…"]  # after a halt, an escalation, or your merge
 ./bin/factory resume <change> --from apply    # rerun from a step
@@ -93,7 +100,7 @@ make tui                                      # opens on Home (0): ticket board,
 
 Before `start`, `resume`, `approve`, `explore` and `lab`, each repo in `factory.yaml` with `github:` is pulled (`git pull --ff-only`), so agents never plan on old code. It stops if a checkout is not on its `base` branch or the pull fails.
 
-A run stops and waits for you in four cases, each with a macOS notification (and a Telegram message, if `telegram:` is set in `factory.yaml`; also sent: change done, and a step sent back to an earlier one):
+A run stops and waits for you in four cases, each with a Telegram message, if `telegram:` is set in `factory.yaml` (also sent: change done, and a step sent back to an earlier one):
 1. **Intake and preflight passed:** read `changes/<c>/intake.md`, then `approve`. Preflight runs build and lint once on the base branch, so the approved checks have run (D44).
 2. **Intake found the ticket unclear:** its questions are in the result; fix the ticket or `resume --answer`.
 3. **Escalation:** rounds or budget used up, a reviewer says `needs-human`, or an agent failed.
@@ -122,7 +129,7 @@ The factory code holds no project setting. All of it is in the store (D59); `fac
 You talk to one agent: the explorer (`factory explore`). It owns the feature, writes the ticket and its
 `## Decisions`, and answers the questions of the headless phases. You are asked only when it cannot answer.
 
-Setup: copy `skillsets/spec-driven/explorer-role.md` to `AGENTS.md` in your store. The explorer reads it first.
+Setup: `factory init` copies `skillsets/spec-driven/explorer-role.md` to `AGENTS.md` in the store. The explorer reads it first.
 
 ### Who talks to whom
 

@@ -14,14 +14,24 @@ import (
 // Store is one configured project: a store folder with a name.
 type Store struct{ Name, Path string }
 
-// dir is .dwizard/ at the root of the source tree this binary was built from (git-ignored), or $DWIZARD_HOME.
-// ponytail: same limit as the default pipeline.yaml; set DWIZARD_HOME for a moved binary.
+// Root is the source tree this binary was built from: it holds pipeline.yaml, skillsets/ and stores/.
+// ponytail: works for a binary built on this machine; pass --store and set skillsets: for a moved one.
+var Root = sourceRoot()
+
+func sourceRoot() string {
+	_, file, _, _ := runtime.Caller(0)
+	return filepath.Join(filepath.Dir(file), "..", "..")
+}
+
+// StoresDir holds the stores that live inside the factory folder (git-ignored).
+func StoresDir() string { return filepath.Join(Root, "stores") }
+
+// dir is .dwizard/ in Root (git-ignored), or $DWIZARD_HOME.
 func dir() string {
 	if d := os.Getenv("DWIZARD_HOME"); d != "" {
 		return d
 	}
-	_, file, _, _ := runtime.Caller(0)
-	return filepath.Join(filepath.Dir(file), "..", "..", ".dwizard")
+	return filepath.Join(Root, ".dwizard")
 }
 
 // StatsFile is the database of all agent runs of all stores.
@@ -30,34 +40,54 @@ func StatsFile() string { return filepath.Join(dir(), "stats.db") }
 // SlotFile is the lock of QA slot i (from 1). All stores share it: they share the memory of the Mac.
 func SlotFile(i int) string { return filepath.Join(dir(), fmt.Sprintf("qa-%d.lock", i)) }
 
-// StoresFile lists the stores the TUI offers at start:
+// StoresFile lists stores kept outside the factory folder:
 //
 //	stores:
 //	  app: /path/to/app-store
 //	  site: /path/to/site-store
 func StoresFile() string { return filepath.Join(dir(), "stores.yaml") }
 
-// LoadStores reads StoresFile, sorted by name. A missing file is an empty list.
+// LoadStores is every folder of StoresDir with a factory.yaml, plus the entries of StoresFile, sorted by name.
 func LoadStores() ([]Store, error) {
-	b, err := os.ReadFile(StoresFile())
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
 	var raw struct {
 		Stores map[string]string `yaml:"stores"`
 	}
-	if err := yaml.Unmarshal(b, &raw); err != nil {
+	b, err := os.ReadFile(StoresFile())
+	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
-	var out []Store
+	if err := yaml.Unmarshal(b, &raw); err != nil {
+		return nil, fmt.Errorf("%s: %w", StoresFile(), err)
+	}
+	all := map[string]string{}
 	for n, p := range raw.Stores {
-		out = append(out, Store{n, expand(p)})
+		all[n] = expand(p)
+	}
+	inside, _ := filepath.Glob(filepath.Join(StoresDir(), "*", "factory.yaml"))
+	for _, p := range inside {
+		path := expand(filepath.Dir(p))
+		name := filepath.Base(path)
+		if other, ok := all[name]; ok && other != path {
+			return nil, fmt.Errorf("two stores named %q: %s and %s; rename one in %s", name, path, other, StoresFile())
+		}
+		all[name] = path
+	}
+	var out []Store
+	for n, p := range all {
+		out = append(out, Store{n, p})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
+}
+
+// Prefix is prefix: of the factory.yaml in storeDir, "" when it has none or cannot be read.
+func Prefix(storeDir string) string {
+	var f struct {
+		Prefix string `yaml:"prefix"`
+	}
+	b, _ := os.ReadFile(filepath.Join(storeDir, "factory.yaml"))
+	_ = yaml.Unmarshal(b, &f)
+	return f.Prefix
 }
 
 func expand(p string) string {

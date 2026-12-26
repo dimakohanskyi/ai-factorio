@@ -319,3 +319,16 @@ The header, the footer and the windows were large and had no common sizes. The c
 - **The page counts, the server only sends rows** (`GET /api/runs`), so a new filter or group needs no server change. "First try" follows the rule of `factory stats`.
 - **Dollars and credits are never added.** You choose one unit.
 - **The product name is ai-factorio.** The `dwizard` identifiers (folders, variables, PR markers) stay, because old stores and PRs use them.
+
+## D63 · Stores inside the factory folder
+
+A new user had to make a sibling folder, copy two files, edit paths by hand and export a variable.
+- **`factory init` makes `stores/<name>/`.** It reads the GitHub name and base branch from the checkout. The folder is git-ignored, so `git clean -xdf` removes it: the README says so. Stores outside stay in `.dwizard/stores.yaml`.
+- **Each store can have a ticket prefix.** Ids such as `T-1` repeat across stores. Without a prefix, ids stay `T-<n>`.
+- **A command never guesses the store.** `tui` and `web` ask. Others find it by prefix, ticket or change name, and stop if two match. The last choice is only a preselection, so a ticket cannot start in the wrong project.
+- **`skillsets:` is optional.** It defaults to the factory's own.
+
+## D64 · No desktop notification
+
+The user does not want the macOS one (`osascript`).
+- **Telegram is the only notification channel.** Without a `telegram:` block in `factory.yaml` there are no notifications.

@@ -422,7 +422,7 @@ func (m *model) newTickets() []string {
 
 // nextTicket writes tickets/T-<n+1>.md from a template and returns its path.
 func (m *model) nextTicket() (string, error) {
-	id := sandbox.NextTicketID(m.f.Dir) // skips the Ids that exploration conversations reserved
+	id := sandbox.NextTicketID(m.f.Dir, m.f.Prefix) // skips the Ids that exploration conversations reserved
 	p := filepath.Join(m.f.Dir, "tickets", id+".md")
 	// Repos: left empty on purpose: start then asks which repos (the picker), instead of a default of every repo
 	body := fmt.Sprintf("Id: %s\nTitle: \nRepos: \n\n<What must change, and why.>\n\n## Acceptance criteria\n- \n\n## Proof\n- <How the agent must show you that it works.>\n",

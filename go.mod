@@ -2,6 +2,9 @@ module dwizard-factory
 
 go 1.27
 
+// agents write files in stores/: the go tool skips them
+ignore ./stores
+
 require (
 	charm.land/glamour/v2 v2.1.0
 	github.com/charmbracelet/bubbletea v1.3.11

@@ -18,7 +18,7 @@ func tgText(n Note) string {
 	return n.Icon + " <b>" + html.EscapeString(n.Change) + "</b>\n" + html.EscapeString(n.Text)
 }
 
-// tgSend posts n to the Telegram bot of factory.yaml. No config: no-op. Errors are ignored, like osascript.
+// tgSend posts n to the Telegram bot of factory.yaml. No config: no-op. Errors are ignored.
 // base is the API root (a test passes its own server).
 func tgSend(base string, t *config.Telegram, n Note) {
 	if t == nil || t.ChatID == 0 {
