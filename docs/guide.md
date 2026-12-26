@@ -216,7 +216,7 @@ Every phase reads `answers.md`. They stay in the store, not in the PR comment (D
 - **Camera.** Mouse wheel: zoom. Drag, `W A S D` or arrows: move. `0`: full view.
 - **The Control room** stands below the Lab. A click opens the factory data: all recorded runs of all projects in one table.
   Filter by period, project and unit, group by step, model, ticket or project, and click a name to see its single runs.
-- **The dock** at the bottom: Needs you, In work and Merged (with search) open a list of tickets. Start ticket, Data and Board are next to them.
+- **The dock** at the bottom: Needs you, In work and Merged (with search) open a list of tickets. Start ticket and Data are next to them.
 - **A ticket window** has four tabs: Summary (the question and your actions first), Steps (each run and its log), Files, Activity.
 - The map needs WebGL. Without it, the lists and windows still work. The page loads nothing from the internet.
 
@@ -349,7 +349,7 @@ go test ./internal/tui -update                            # rewrite the TUI gold
 
 ## More pictures
 
-The terminal in the light theme (`theme: light`), and the older web board (`#board`):
+The terminal in the light theme (`theme: light`), and the older web board (switched off for now):
 
 ![Terminal, light theme](screenshots/tui-home-light.png)
 

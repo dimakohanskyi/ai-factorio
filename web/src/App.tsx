@@ -1,13 +1,6 @@
-import { useEffect, useState } from 'react'
-import Board from './Board'
 import Factory from './Factory'
 
+// The old TUI-style board (Board.tsx, was #board) is off for now: nothing routes to it.
 export default function App() {
-  const [hash, setHash] = useState(location.hash)
-  useEffect(() => {
-    const on = () => setHash(location.hash)
-    addEventListener('hashchange', on)
-    return () => removeEventListener('hashchange', on)
-  }, [])
-  return hash === '#board' ? <Board /> : <Factory />
+  return <Factory />
 }

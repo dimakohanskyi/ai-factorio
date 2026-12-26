@@ -215,7 +215,6 @@ export default function Factory() {
               Start ticket
             </button>
             <button onClick={() => setWin({ cost: true })}>Data</button>
-            <a href="#board">Board</a>
           </div>
         </nav>
 

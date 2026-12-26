@@ -1,4 +1,4 @@
-// The old Home and Board, at #board. The map page (Factory.tsx) is the first page.
+// The old Home and Board. Not reachable for now (see App.tsx); Ticket.tsx still uses agentLines.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { enc, getJSON, getText, post, type Detail, type Event, type Step, type Summary } from './api'
 import './board.css'
