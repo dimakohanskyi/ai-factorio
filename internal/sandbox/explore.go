@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -91,18 +92,19 @@ func saveExplore(store string, ss []ExploreSession) error {
 	return os.WriteFile(exploreFile(store), append(b, '\n'), 0o644)
 }
 
-var ticketNum = regexp.MustCompile(`^T-(\d+)$`)
-
-// NextTicketID is the next free ticket Id: after every file in tickets/ and every Id reserved by a conversation.
-func NextTicketID(store string) string {
+// NextTicketID is the next free ticket Id <prefix>-<n>: after every file in tickets/ and every Id reserved by a
+// conversation. prefix is factory.yaml prefix:, empty means T.
+func NextTicketID(store, prefix string) string {
+	prefix = cmp.Or(prefix, "T")
+	num := regexp.MustCompile("^" + regexp.QuoteMeta(prefix) + `-(\d+)$`)
 	n := 0
 	see := func(id string) {
-		if s := ticketNum.FindStringSubmatch(id); s != nil {
+		if s := num.FindStringSubmatch(id); s != nil {
 			k, _ := strconv.Atoi(s[1])
 			n = max(n, k)
 		}
 	}
-	g, _ := filepath.Glob(filepath.Join(store, "tickets", "T-*.md"))
+	g, _ := filepath.Glob(filepath.Join(store, "tickets", prefix+"-*.md"))
 	for _, p := range g {
 		see(strings.TrimSuffix(filepath.Base(p), ".md"))
 	}
@@ -110,7 +112,7 @@ func NextTicketID(store string) string {
 	for _, s := range ss {
 		see(s.Ticket)
 	}
-	return "T-" + strconv.Itoa(n+1)
+	return prefix + "-" + strconv.Itoa(n+1)
 }
 
 // exploreKey is the copilot session key of conversation n.
@@ -201,7 +203,7 @@ func RunExplore(ctx context.Context, o ExploreOpts) error {
 		for _, x := range ss {
 			n = max(n, x.N+1)
 		}
-		s = ExploreSession{N: n, Label: strings.TrimSpace(o.Label), Ticket: NextTicketID(store), Started: time.Now().Truncate(time.Second)}
+		s = ExploreSession{N: n, Label: strings.TrimSpace(o.Label), Ticket: NextTicketID(store, Host.Prefix), Started: time.Now().Truncate(time.Second)}
 	} else {
 		s = ss[len(ss)-1]
 		if o.Session > 0 {
@@ -246,7 +248,7 @@ func RunExplore(ctx context.Context, o ExploreOpts) error {
 func ExploreSessionKey(n int) string { return exploreKey(n) }
 
 // extraTicket is the Id of a further ticket of one conversation: T-19-2 belongs to the conversation of T-19 (D48).
-var extraTicket = regexp.MustCompile(`^(T-\d+)-\d+$`)
+var extraTicket = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9]*-\d+)-\d+$`)
 
 // ExploreFor is the conversation that owns ticket.
 func ExploreFor(store, ticket string) (n int, ok bool) {

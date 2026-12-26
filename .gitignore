@@ -24,6 +24,9 @@ __debug_bin*
 secrets/
 credentials*.json
 .claude/settings.local.json
+# Stores live here; they hold your tickets, history and maybe a token. Only the README is committed.
+/stores/*
+!/stores/README.md
 # Local factory data: stores list, last choices, statistics
 /.dwizard/
 # The real store config lives in dwizard-store; only the example belongs here.

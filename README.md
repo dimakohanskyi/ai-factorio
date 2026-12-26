@@ -54,7 +54,22 @@ The board shows one ticket, why it stopped, and the live output of the agent:
 
 ## Setup
 
-You need a Mac, [Go](https://go.dev/dl/) 1.27, [Node.js](https://nodejs.org) (for the web page), Docker's `sbx`, the [GitHub CLI](https://cli.github.com) and a Copilot or Claude account.
+**Let an agent do it.** Clone the repo, open Claude Code or Copilot CLI in it and say:
+
+```
+Set up the factory for my project in ../my-api
+```
+
+The agent follows [the setup instructions](.claude/skills/factory-setup/SKILL.md): it checks your machine, builds, makes the store, and asks you when it needs a decision or a sign-in. In Claude Code you can also type `/factory-setup`.
+
+**Or do it yourself.**
+
+You need:
+
+- A Mac with 16 GB of memory. The three sandboxes can use up to 11.5 GB.
+- [Go](https://go.dev/dl/) 1.27 and [Node.js](https://nodejs.org) (for the web page).
+- Docker's `sbx`: `brew install docker/tap/sbx`.
+- The [GitHub CLI](https://cli.github.com), and a Copilot or Claude account.
 
 **1. Get the code and build it**
 
@@ -64,37 +79,34 @@ cd ai-factorio
 make web build
 ```
 
-**2. Sign in**
+**2. Sign in, once per machine**
 
 ```bash
 gh auth login
 sbx login
-gh auth token | sbx secret set github     # for GitHub and Copilot
+sbx policy init balanced                  # the network policy of all your sandboxes
+gh auth token | sbx secret set github     # for git, gh and Copilot
 sbx secret set anthropic                  # only if you use Claude
 ```
 
 **3. Make a store for your project**
 
+A *store* holds the settings, tickets and history of one project.
+
 ```bash
-mkdir -p ../my-store/tickets ../my-store/changes
-cp factory.example.yaml ../my-store/factory.yaml
-cp skillsets/spec-driven/explorer-role.md ../my-store/AGENTS.md
-export DWIZARD_STORE=../my-store
+./bin/factory init my-app --repo ../my-api
 ```
 
-Open `../my-store/factory.yaml` and change these parts. The comments in the file explain each setting.
+`--repo` is your local checkout, with `origin` on GitHub. The command asks for the agent (Claude or Copilot) and a ticket prefix, then writes `stores/my-app/`. The settings are in `stores/my-app/factory.yaml`; [factory.example.yaml](factory.example.yaml) shows all of them.
 
-| Setting | What to write |
-|---|---|
-| `skillsets` | `../ai-factorio/skillsets` |
-| `repos` | Your repos: the local folder, the GitHub name and the base branch |
-| `agents`, `budget` | The models and the cost limits |
-| `setup`, `network` | Optional: tools and addresses that your project needs, for example Go |
+Keep the checkout on its base branch (usually `main`): before a run, the factory pulls it and stops if it is on another branch.
 
-**4. Write a ticket** in `../my-store/tickets/T-1.md`
+> `stores/` is not in git. `git clean -xdf`, or deleting this folder, removes your tickets and history.
+
+**4. Write a ticket** in `stores/my-app/tickets/APP-1.md`
 
 ```markdown
-Id: T-1
+Id: APP-1
 Title: Add GET /ping
 Repos: my-api
 
@@ -112,9 +124,11 @@ A load balancer needs a small endpoint to see that the service answers.
 ./bin/factory tui        # or the terminal
 ```
 
-Start the ticket there, or run `./bin/factory start T-1`. The first run is slower, because it creates the sandboxes.
+Start the ticket there, or run `./bin/factory start APP-1`. The first run is slower, because it creates the sandboxes.
 
 You can also let an agent write the ticket with you: `./bin/factory explore`.
+
+**More projects:** run `init` again. `web` and `tui` ask which project to open. A command such as `start APP-1` finds the project by the prefix.
 
 ## Read more
 

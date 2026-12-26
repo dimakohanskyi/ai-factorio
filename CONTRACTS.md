@@ -18,10 +18,11 @@ pr-projects/
     internal/sandbox/         sbx + agent CLIs (section 8)
     internal/tui/             board
     pipeline.yaml             the steps (section 3)
+    stores/<name>/            stores made by `factory init` (D63); gitignored, same layout as below
     factory.example.yaml      example config (section 2)
     skillsets/spec-driven/    the skill set (section 7)
     lab/<store name>/         skill lab of one store (D47, D59); gitignored
-  dwizard-store/              the store: tickets and changes (D10, D17). Not in the factory repo.
+  dwizard-store/              a store outside the factory: tickets and changes (D10, D17).
     factory.yaml              this store's config (section 2)
     instructions.md           optional: project text for the pipeline agents (section 9)
     tickets/<id>.md
@@ -36,7 +37,8 @@ Nothing in another project or in the OpenSpec fork is written. Reading them for 
 
 ```yaml
 version: 1
-skillsets: ../dwizard-factory/skillsets      # host path, mounted ro at /skillsets
+skillsets: ../dwizard-factory/skillsets      # optional: host path, mounted ro at /skillsets; default: the factory's own
+prefix: APP                                  # optional: ticket Ids are APP-<n>; default T (D63)
 skillset: spec-driven                        # default set for every agent step
 agents:
   claude:  { budget_usd: 5 }                 # per step: claude --max-budget-usd
@@ -326,11 +328,12 @@ factory try <skill> --change <c> [--repo r]                 run one agent step a
 factory explore [--new [--label ..]] [--session <n>]        interactive exploration conversation in the thinker sandbox (D35): new, resume n, or the latest
 factory lab                                                 experimental skills from lab/<store name>/ in the store's lab sandbox (D47)
 factory tui
+factory init <name> --repo <path> [--agent claude|copilot] [--prefix P]   new store in stores/<name> (D63)
 ```
 An edited `tickets/<id>.md` (D51): `resume` copies it into the change, records the changed lines in `answers.md` and starts again from the first step, whatever `--from` says. `approve` refuses until then. A changed `Size:` or a new repo needs a new change.
 
 `start`, `resume`, `approve`, `explore` and `lab` first run `git pull --ff-only origin <base>` in every factory.yaml repo that has `github:`, and stop if a checkout is not on `<base>` or the pull fails (not with `--fake-agent`).
-Global flag: `--store <path>` (default: `$DWIZARD_STORE`, else `../dwizard-store`).
+Global flag: `--store <name|path>`. Without it (D63): `tui` and `web` ask when there are several stores; other commands take `$DWIZARD_STORE`, else the only store, else, of several, the one that the ticket prefix or ticket file (`start`) or the change name (change commands) points to, and stop if that is not exactly one. With no store: `../dwizard-store`.
 `factory web` reads the lab but does not change it (D61). `GET /api/lab`: `{busy, skills, reports: [{skill, file, date}]}`, newest report first. `GET /api/lab/reports/<skill>/<name>.md`: the text of one report. Only regular `.md` files in `reports/<skill>/` are served. All other paths, hidden names and symlinks give 404, because the lab can hold passwords.
 `GET /api/runs`: `{project, runs: [{at, project, change, step, repo, round, agent, model, mode, verdict, usd, credits, seconds, input, output, cache_read, cache_write, exit}]}`, the recorded agent runs of all projects, newest first; `project` is the one of this store. No log paths are sent. No database is an empty list.
 `factory tui` opens in the mode last picked with `M` for that store (`.dwizard/last-mode.yaml`); `--mode` and `$DWIZARD_MODE` win over it.

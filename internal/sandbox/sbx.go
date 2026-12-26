@@ -32,6 +32,7 @@ var Host struct {
 	MCP       map[string][]string // factory.yaml mcp: server name -> sandbox keys (D52)
 	Network   map[string][]string // factory.yaml network: sandbox key -> allowed hosts (D59)
 	Setup     map[string]string   // factory.yaml setup: sandbox key -> shell commands, run once as root (D59)
+	Prefix    string              // factory.yaml prefix: of ticket Ids
 	Lab       string              // the lab folder, set by RunLab: the lab sandbox's rw workspace (D47)
 }
 

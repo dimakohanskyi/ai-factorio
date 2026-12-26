@@ -1,13 +1,17 @@
-# Example store config. Copy to <store>/factory.yaml. Contract: CONTRACTS.md section 2.
+# Example store config with every setting. `factory init` writes a short one. Contract: CONTRACTS.md section 2.
 # Relative paths are relative to the store folder.
 version: 1
 
 # Host folder that holds the skill sets. Mounted read-only at /skillsets in
 # every sandbox, so a saved skill edit is seen by the next step (D23).
-skillsets: ../dwizard-factory/skillsets
+# Default: the skillsets/ folder of the factory.
+# skillsets: ../my-skillsets
 # Default skill set for every agent step. A step in pipeline.yaml can
 # override it with `skillset:`.
 skillset: spec-driven
+
+# Ticket Ids of this store are <prefix>-<n>, for example APP-1. Default: T. Give each store its own.
+# prefix: APP
 
 # Per-step caps, one per agent CLI (dollars vs credits, C1).
 # model: optional default --model for the agent; a mode's models: entry for the step id wins, then a step's model: in pipeline.yaml.
