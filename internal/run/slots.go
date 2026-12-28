@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"time"
 
-	"dwizard-factory/internal/config"
+	"ai-factorio/internal/config"
 )
 
 // slotPoll is how often a waiting step looks for a free slot. Tests make it short.

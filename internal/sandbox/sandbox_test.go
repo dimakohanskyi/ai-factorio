@@ -15,7 +15,7 @@ import (
 )
 
 func TestAgentArgs(t *testing.T) {
-	sid := sessionID("dwizard-builder", "c/apply/r/r1")
+	sid := sessionID("ai-factorio-builder", "c/apply/r/r1")
 	cases := []struct {
 		s      Step
 		resume bool
@@ -40,7 +40,7 @@ func TestAgentArgs(t *testing.T) {
 	if _, err := agentArgs(Step{Agent: "codex"}, sid, false); err == nil {
 		t.Error("codex: want error")
 	}
-	if sid != sessionID("dwizard-builder", "c/apply/r/r1") || sid == sessionID("dwizard-builder", "c/apply/r/r2") || len(sid) != 36 {
+	if sid != sessionID("ai-factorio-builder", "c/apply/r/r1") || sid == sessionID("ai-factorio-builder", "c/apply/r/r2") || len(sid) != 36 {
 		t.Errorf("session id not stable or not distinct: %s", sid)
 	}
 }
@@ -72,24 +72,24 @@ func TestExploreArgs(t *testing.T) {
 	if !strings.Contains(first, "Your ticket is T-5") || !strings.Contains(first, "/store/tickets/T-5.md") || !strings.Contains(first, "address tags") || !strings.Contains(first, "T-5-2") {
 		t.Errorf("first message: %s", first)
 	}
-	fresh := strings.Join(exploreArgs("copilot", "dwizard-thinker", "SID", "fusion", "FIRST", false), " ")
-	want := "run --name dwizard-thinker -w /store -- --session-id SID --model fusion -i FIRST"
+	fresh := strings.Join(exploreArgs("copilot", "ai-factorio-thinker", "SID", "fusion", "FIRST", false), " ")
+	want := "run --name ai-factorio-thinker -w /store -- --session-id SID --model fusion -i FIRST"
 	if fresh != want {
 		t.Errorf("new session:\n got %s\nwant %s", fresh, want)
 	}
-	if got := strings.Join(exploreArgs("copilot", "dwizard-thinker", "SID", "", "FIRST", true), " "); got != "run --name dwizard-thinker -w /store -- --session-id SID" {
+	if got := strings.Join(exploreArgs("copilot", "ai-factorio-thinker", "SID", "", "FIRST", true), " "); got != "run --name ai-factorio-thinker -w /store -- --session-id SID" {
 		t.Errorf("resume must not send the first message again: %s", got)
 	}
 }
 
 func TestExploreArgsClaude(t *testing.T) {
 	j := func(resume bool) string {
-		return strings.Join(exploreArgs("claude", "dwizard-thinker", "SID", "m", "FIRST", resume), " ")
+		return strings.Join(exploreArgs("claude", "ai-factorio-thinker", "SID", "m", "FIRST", resume), " ")
 	}
-	if got, want := j(false), "run --name dwizard-thinker -w /store -- --session-id SID --model m FIRST"; got != want {
+	if got, want := j(false), "run --name ai-factorio-thinker -w /store -- --session-id SID --model m FIRST"; got != want {
 		t.Errorf("new:\n got %s\nwant %s", got, want)
 	}
-	if got, want := j(true), "run --name dwizard-thinker -w /store -- --resume SID --model m"; got != want {
+	if got, want := j(true), "run --name ai-factorio-thinker -w /store -- --resume SID --model m"; got != want {
 		t.Errorf("resume:\n got %s\nwant %s", got, want)
 	}
 }
@@ -124,7 +124,7 @@ func TestCreateArgs(t *testing.T) {
 	Host.Store, Host.Skillsets = "/s", "/k"
 	Host.Repos = map[string]Repo{"m": {Path: "/r/m"}}
 	defer func() { Host.Store, Host.Skillsets, Host.Repos = "", "", nil }()
-	a := createArgs("dwizard-builder", boxes["builder"])
+	a := createArgs("ai-factorio-builder", boxes["builder"])
 	if a[1] != "copilot" {
 		t.Errorf("builder image = %s, want copilot", a[1])
 	}
@@ -136,7 +136,7 @@ func TestCreateArgs(t *testing.T) {
 
 	Host.Lab = "/f/lab"
 	defer func() { Host.Lab = "" }()
-	a = createArgs("dwizard-lab", boxes["lab"])
+	a = createArgs("ai-factorio-lab", boxes["lab"])
 	for _, w := range []string{"off", "none", "/f/lab", "/s:/store:ro", "/r/m:/repos/m:ro"} {
 		if !slices.Contains(a, w) {
 			t.Errorf("lab: %s missing in %v", w, a)
@@ -258,7 +258,7 @@ func TestPruneScript(t *testing.T) {
 	dir := t.TempDir()
 	log := filepath.Join(dir, "log")
 	for name, body := range map[string]string{
-		"docker": `echo "$*" >> "$LOG"; [ "$1 $2" != "volume ls" ] || printf 'dwizard-cache-x\nanon\n'`,
+		"docker": `echo "$*" >> "$LOG"; [ "$1 $2" != "volume ls" ] || printf 'ai-factorio-cache-x\nanon\n'`,
 		"df":     `printf 'H\n/dev/vde 1 1 1 %s%% /var/lib/docker\n' "$PCT"`,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
@@ -280,19 +280,19 @@ func TestPruneScript(t *testing.T) {
 		if n := strings.Count(string(b), "image prune"); n != c.images {
 			t.Errorf("disk %s%%, limit %s: %d image prunes, want %d", c.pct, c.limit, n, c.images)
 		}
-		if !strings.Contains(string(b), "volume rm anon") || strings.Contains(string(b), "rm dwizard-cache") {
+		if !strings.Contains(string(b), "volume rm anon") || strings.Contains(string(b), "rm ai-factorio-cache") {
 			t.Errorf("want only the anonymous volume removed: %s", b)
 		}
 	}
 }
 
 // TestSmoke creates one throwaway sandbox, runs the CLIs and a clone in it, then removes it.
-// Run by hand: DWIZARD_SMOKE=1 go test ./internal/sandbox -run Smoke -v -timeout 30m
+// Run by hand: AI_FACTORIO_SMOKE=1 go test ./internal/sandbox -run Smoke -v -timeout 30m
 func TestSmoke(t *testing.T) {
-	if os.Getenv("DWIZARD_SMOKE") == "" {
-		t.Skip("set DWIZARD_SMOKE=1")
+	if os.Getenv("AI_FACTORIO_SMOKE") == "" {
+		t.Skip("set AI_FACTORIO_SMOKE=1")
 	}
-	NamePrefix = fmt.Sprintf("dwizard-smoke-%06x-", rand.Intn(1<<24))
+	NamePrefix = fmt.Sprintf("ai-factorio-smoke-%06x-", rand.Intn(1<<24))
 	defer func() {
 		for _, k := range []string{"builder", "thinker", "checker"} {
 			out, _ := exec.Command("sbx", "rm", "-f", NamePrefix+k).CombinedOutput()
@@ -353,17 +353,18 @@ func TestSmoke(t *testing.T) {
 }
 
 func TestPrefixForMode(t *testing.T) {
-	if got := PrefixFor("/x/dwizard-store", "claude"); got != "dwizard-store-claude-" {
+	if got := PrefixFor("/x/ai-factorio-store", "claude"); got != "ai-factorio-store-claude-" {
 		t.Errorf("got %s", got)
 	}
 }
 
 func TestPrefixFor(t *testing.T) {
 	for in, want := range map[string]string{
-		"/x/my-app-store":  "dwizard-my-app-store-",
-		"/x/dwizard-store": "dwizard-store-",
-		"/x/My Store!":     "dwizard-my-store-",
-		"/":                "dwizard-store-",
+		"/x/my-app-store":      "ai-factorio-my-app-store-",
+		"/x/ai-factorio-store": "ai-factorio-store-",
+		"/x/dwizard-store":     "ai-factorio-store-",
+		"/x/My Store!":         "ai-factorio-my-store-",
+		"/":                    "ai-factorio-store-",
 	} {
 		if got := PrefixFor(in, ""); got != want {
 			t.Errorf("%s: got %s, want %s", in, got, want)

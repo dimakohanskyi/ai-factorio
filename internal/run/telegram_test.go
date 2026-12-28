@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"dwizard-factory/internal/config"
+	"ai-factorio/internal/config"
 )
 
 func TestTgSend(t *testing.T) {

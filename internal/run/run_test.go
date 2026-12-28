@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"dwizard-factory/internal/config"
-	cj "dwizard-factory/internal/ctx"
-	"dwizard-factory/internal/sandbox"
+	"ai-factorio/internal/config"
+	cj "ai-factorio/internal/ctx"
+	"ai-factorio/internal/sandbox"
 )
 
 const factoryYAML = `version: 1
@@ -111,7 +111,7 @@ func (g *rig) exists(name string) bool {
 }
 
 func TestHappyPath(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "")
 	g := newRig(t, "svc")
 	ctx := context.Background()
 	must(t, g.r.Start(ctx, "T-1", "c", nil))
@@ -156,7 +156,7 @@ func TestHappyPath(t *testing.T) {
 }
 
 func TestLoopFeedback(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "code-review=changes,code-review=pass")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "code-review=changes,code-review=pass")
 	g := newRig(t, "svc")
 	ctx := context.Background()
 	must(t, g.r.Start(ctx, "T-1", "c", nil))
@@ -175,7 +175,7 @@ func TestLoopFeedback(t *testing.T) {
 
 // once: code-review passed in round 1, so the second pass through the group reuses it.
 func TestOnceSkipsAfterPass(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "qa=changes,qa=pass")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "qa=changes,qa=pass")
 	g := newRig(t, "svc")
 	ctx := context.Background()
 	must(t, g.r.Start(ctx, "T-1", "c", nil))
@@ -190,7 +190,7 @@ func TestOnceSkipsAfterPass(t *testing.T) {
 }
 
 func TestMaxRoundsEscalates(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "code-review=changes,code-review=changes,code-review=changes")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "code-review=changes,code-review=changes,code-review=changes")
 	g := newRig(t, "svc")
 	ctx := context.Background()
 	must(t, g.r.Start(ctx, "T-1", "c", nil))
@@ -205,7 +205,7 @@ func TestMaxRoundsEscalates(t *testing.T) {
 }
 
 func TestTwoRepos(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "")
 	g := newRig(t, "svc, client")
 	ctx := context.Background()
 	must(t, g.r.Start(ctx, "T-1", "c", nil))
@@ -225,7 +225,7 @@ func TestTwoRepos(t *testing.T) {
 }
 
 func TestBackToOnlyFailingRepo(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "")
 	g := newRig(t, "svc, client")
 	g.fail = " client"
 	ctx := context.Background()
@@ -248,7 +248,7 @@ func readFile(t *testing.T, g *rig, name string) string {
 }
 
 func TestAgentDefaultModel(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "")
 	g := newRig(t, "svc")
 	g.r.F.Agents["copilot"] = config.Agent{BudgetCredits: 50, Model: "cheap"}
 	var got string
@@ -277,7 +277,7 @@ func TestFoundChecks(t *testing.T) {
 }
 
 func TestAccept(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "qa=not-verified")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "qa=not-verified")
 	g := newRig(t, "svc")
 	ctx := context.Background()
 	must(t, g.r.Start(ctx, "T-1", "c", nil))
@@ -317,7 +317,7 @@ func TestTicketRepos(t *testing.T) {
 }
 
 func TestQuickFlow(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "")
 	g := newRig(t, "svc")
 	must(t, os.WriteFile(filepath.Join(g.store, "tickets", "T-1.md"),
 		[]byte("Id: T-1\nTitle: Add version to health\nRepos: svc\nSize: quick\n\nBody.\n"), 0o644))
@@ -348,7 +348,7 @@ func TestQuickFlow(t *testing.T) {
 
 // An agent at its credit cap exits 0 with no result: the runner writes needs-human at once and escalates.
 func TestCreditCap(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "")
 	g := newRig(t, "svc")
 	g.r.PollFor = time.Hour // must not wait for a result that never comes
 	fake := g.r.H.Run
@@ -377,7 +377,7 @@ func TestCreditCap(t *testing.T) {
 }
 
 func TestPruneWhenDone(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "")
 	g := newRig(t, "svc")
 	n := 0
 	g.r.H.Prune = func(_ context.Context, out io.Writer) error {
@@ -399,7 +399,7 @@ func TestPruneWhenDone(t *testing.T) {
 
 // A PR merged on GitHub before the pipeline gets there ends the change: no more steps run.
 func TestMergedPRFinishes(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "qa=not-verified")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "qa=not-verified")
 	g := newRig(t, "svc")
 	ctx := context.Background()
 	must(t, g.r.Start(ctx, "T-1", "c", nil))
@@ -428,7 +428,7 @@ func TestMergedPRFinishes(t *testing.T) {
 }
 
 func TestFinishByHand(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "qa=not-verified")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "qa=not-verified")
 	g := newRig(t, "svc")
 	ctx := context.Background()
 	must(t, g.r.Start(ctx, "T-1", "c", nil))
@@ -443,7 +443,7 @@ func TestFinishByHand(t *testing.T) {
 }
 
 func TestModeModelForStep(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "")
 	g := newRig(t, "svc")
 	g.r.F.Agents["copilot"] = config.Agent{BudgetCredits: 50, Model: "cheap"}
 	g.r.F.Models = map[string]string{"intake": "mode-model"}
@@ -459,7 +459,7 @@ func TestModeModelForStep(t *testing.T) {
 }
 
 func TestChangeKeepsItsMode(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "")
 	g := newRig(t, "svc")
 	g.r.F.ModeName = "claude"
 	must(t, g.r.Start(context.Background(), "T-1", "c", nil))
@@ -474,7 +474,7 @@ func TestChangeKeepsItsMode(t *testing.T) {
 // consultRig makes intake unclear in round 1 and gives the ticket an explorer session whose reply is reply.
 func consultRig(t *testing.T, reply string) (*rig, *int) {
 	t.Helper()
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "intake=unclear")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "intake=unclear")
 	g := newRig(t, "svc")
 	calls := new(int)
 	fake := g.r.H.Run
@@ -538,7 +538,7 @@ func TestConsultLimit(t *testing.T) {
 	st.Consults = maxConsults
 	must(t, writeState(filepath.Join(g.store, "changes", "c"), st))
 	addExplorer(t, g)
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "intake=unclear,intake=unclear")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "intake=unclear,intake=unclear")
 	must(t, g.r.Resume(ctx, "c", "intake", ""))
 	if st := g.state(t); st.Waiting != "halt" || *calls != 0 {
 		t.Fatalf("got %s, calls %d", st.Waiting, *calls)
@@ -616,7 +616,7 @@ func TestEvidenceScript(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v\n%s", name, err, out)
 		}
-		if strings.Contains(out, "Ready to merge") != c.ready || strings.Contains(out, "--add-label dwizard:ready") != c.ready || !strings.Contains(out, c.want) || strings.Contains(out, "sixth") {
+		if strings.Contains(out, "Ready to merge") != c.ready || strings.Contains(out, "--add-label ai-factorio:ready") != c.ready || !strings.Contains(out, c.want) || strings.Contains(out, "sixth") {
 			t.Errorf("%s:\n%s", name, out)
 		}
 	}
@@ -672,7 +672,7 @@ steps:
 
 func preflightRig(t *testing.T) *rig {
 	t.Helper()
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "")
 	g := newRig(t, "svc")
 	pp := filepath.Join(g.store, "pipeline.yaml")
 	must(t, os.WriteFile(pp, []byte(preflightYAML), 0o644))

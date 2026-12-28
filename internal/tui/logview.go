@@ -8,7 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	cj "dwizard-factory/internal/ctx"
+	cj "ai-factorio/internal/ctx"
 )
 
 // logState is the full-screen agent log of one step, or all events of a change, shown inside the TUI.

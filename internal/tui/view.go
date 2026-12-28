@@ -12,9 +12,9 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"dwizard-factory/internal/config"
-	cj "dwizard-factory/internal/ctx"
-	"dwizard-factory/internal/sandbox"
+	"ai-factorio/internal/config"
+	cj "ai-factorio/internal/ctx"
+	"ai-factorio/internal/sandbox"
 )
 
 var (
@@ -1019,7 +1019,7 @@ func (m *model) infoLines(c *change, kd card, n string, w int) []string {
 	st := c.st
 	where := "step " + n
 	if kd.step.Sandbox != "" {
-		where += " · dwizard-" + kd.step.Sandbox
+		where += " · ai-factorio-" + kd.step.Sandbox
 	}
 	if r := st.Runs[n]; r > 0 {
 		where += fmt.Sprintf(" · round %d", r)

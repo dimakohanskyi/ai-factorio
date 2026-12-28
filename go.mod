@@ -1,4 +1,4 @@
-module dwizard-factory
+module ai-factorio
 
 go 1.27
 

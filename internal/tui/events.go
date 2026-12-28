@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	cj "dwizard-factory/internal/ctx"
-	"dwizard-factory/internal/run"
+	cj "ai-factorio/internal/ctx"
+	"ai-factorio/internal/run"
 )
 
 // awaits: the runner waits for an approval. Old logs used "approve" for this and for your approval.

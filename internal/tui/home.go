@@ -13,7 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"dwizard-factory/internal/run"
+	"ai-factorio/internal/run"
 )
 
 // ── Home screen ─────────────────────────────────────────────────────────────

@@ -8,11 +8,15 @@ import (
 	"slices"
 	"strings"
 
-	"dwizard-factory/internal/config"
-	"dwizard-factory/internal/tui"
+	"ai-factorio/internal/config"
+	"ai-factorio/internal/tui"
 )
 
-const legacyStore = "../dwizard-store"
+// The store used when none is configured. oldStore is its name before the rename (D65).
+const (
+	defaultStore = "../ai-factorio-store"
+	oldStore     = "../dwizard-store"
+)
 
 // ticketPrefix takes APP from APP-3 and from APP-3-2.
 var ticketPrefix = regexp.MustCompile(`^([A-Z][A-Z0-9]*)-\d+(-\d+)?$`)
@@ -20,7 +24,7 @@ var ticketPrefix = regexp.MustCompile(`^([A-Z][A-Z0-9]*)-\d+(-\d+)?$`)
 // resolveStore is the store folder of one command. asked is --store (a folder or a store name). key is the
 // ticket id of start, or the change name of a command on a change.
 func resolveStore(cmd, asked, key string) (string, error) {
-	env := os.Getenv("DWIZARD_STORE")
+	env := config.Getenv("STORE")
 	if asked != "" && isStore(asked) {
 		return asked, nil
 	}
@@ -48,7 +52,10 @@ func resolveStore(cmd, asked, key string) (string, error) {
 	case env != "":
 		return env, nil
 	case len(stores) == 0:
-		return legacyStore, nil
+		if !isStore(defaultStore) && isStore(oldStore) {
+			return oldStore, nil
+		}
+		return defaultStore, nil
 	case len(stores) == 1:
 		return stores[0].Path, nil
 	}
@@ -81,7 +88,7 @@ func findStore(cmd, key string, stores []config.Store) (string, error) {
 	return "", fmt.Errorf("%s: %q is in more than one store (%s): give --store", cmd, key, names(found))
 }
 
-// chooseStore asks which project tui and web open, with the last choice preselected. env ($DWIZARD_STORE) is
+// chooseStore asks which project tui and web open, with the last choice preselected. env ($AI_FACTORIO_STORE) is
 // offered too. One choice is taken without a question.
 func chooseStore(stores []config.Store, env string) (string, error) {
 	var cs []tui.Choice
@@ -92,9 +99,9 @@ func chooseStore(stores []config.Store, env string) (string, error) {
 		if abs, err := filepath.Abs(env); err == nil {
 			i := slices.IndexFunc(cs, func(c tui.Choice) bool { return c.Path == abs })
 			if i >= 0 {
-				cs[i].Note = "$DWIZARD_STORE"
+				cs[i].Note = "$AI_FACTORIO_STORE"
 			} else {
-				cs = append([]tui.Choice{{Name: "$DWIZARD_STORE", Path: abs}}, cs...)
+				cs = append([]tui.Choice{{Name: "$AI_FACTORIO_STORE", Path: abs}}, cs...)
 			}
 		}
 	}

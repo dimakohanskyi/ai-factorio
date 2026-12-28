@@ -11,7 +11,7 @@ import (
 )
 
 func TestReviewFlow(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "")
 	g := newRig(t, "svc")
 	ticket := func(body string) {
 		must(t, os.WriteFile(filepath.Join(g.store, "tickets", "T-1.md"), []byte("Id: T-1\nTitle: Review\nSize: review\n"+body), 0o644))
@@ -40,7 +40,7 @@ func TestReviewFlow(t *testing.T) {
 
 // A `Range:` ticket reviews commits without a PR: main before a release.
 func TestReviewRange(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "")
 	g := newRig(t, "svc")
 	ticket := func(body string) {
 		must(t, os.WriteFile(filepath.Join(g.store, "tickets", "T-1.md"), []byte("Id: T-1\nSize: review\n"+body), 0o644))
@@ -81,7 +81,7 @@ func TestReviewRange(t *testing.T) {
 
 // New commits are picked up only by a resume that runs the checks again.
 func TestReviewResumePinsHead(t *testing.T) {
-	t.Setenv("DWIZARD_FAKE_VERDICTS", "")
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", "")
 	g := newRig(t, "svc")
 	must(t, os.WriteFile(filepath.Join(g.store, "tickets", "T-1.md"), []byte("Id: T-1\nSize: review\nPR: o/svc#12\n"), 0o644))
 	head := strings.Repeat("a", 40)

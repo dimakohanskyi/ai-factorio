@@ -10,7 +10,7 @@ build: ## build bin/factory (embeds web/dist as built by make web)
 web: ## build the web page into web/dist (needs Node), then make build embeds it
 	cd web && npm ci && npm run build
 
-tui: build ## build, then open the board (store: $DWIZARD_STORE, else ../dwizard-store)
+tui: build ## build, then open the board (store: $AI_FACTORIO_STORE, else ../ai-factorio-store)
 	./bin/factory tui
 
 serve: web build ## build the web page and binary, then serve it on 127.0.0.1:7070
@@ -19,5 +19,5 @@ serve: web build ## build the web page and binary, then serve it on 127.0.0.1:70
 test: ## go build, vet and test
 	go build ./... && go vet ./... && go test ./...
 
-docker: ## build the web page image dwizard-factory-web (needs a running Docker daemon)
-	docker build -t dwizard-factory-web .
+docker: ## build the web page image ai-factorio-web (needs a running Docker daemon)
+	docker build -t ai-factorio-web .

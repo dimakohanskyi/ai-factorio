@@ -12,8 +12,8 @@ import (
 	"slices"
 	"strings"
 
-	"dwizard-factory/internal/config"
-	"dwizard-factory/internal/sandbox"
+	"ai-factorio/internal/config"
+	"ai-factorio/internal/sandbox"
 )
 
 type initOpts struct{ Name, Repo, Agent, Prefix string }

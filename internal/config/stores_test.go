@@ -7,7 +7,7 @@ import (
 )
 
 func TestStores(t *testing.T) {
-	t.Setenv("DWIZARD_HOME", t.TempDir())
+	t.Setenv("AI_FACTORIO_HOME", t.TempDir())
 	old := Root
 	Root = t.TempDir()
 	t.Cleanup(func() { Root = old })
@@ -30,7 +30,7 @@ func TestStores(t *testing.T) {
 }
 
 func TestStoresInFactory(t *testing.T) {
-	t.Setenv("DWIZARD_HOME", t.TempDir())
+	t.Setenv("AI_FACTORIO_HOME", t.TempDir())
 	old := Root
 	Root = t.TempDir()
 	t.Cleanup(func() { Root = old })
@@ -51,4 +51,29 @@ func TestStoresInFactory(t *testing.T) {
 	if _, err := LoadStores(); err == nil {
 		t.Fatal("same name, two folders: no error")
 	}
+}
+
+func TestOldNames(t *testing.T) {
+	t.Setenv("AI_FACTORIO_MODE", "")
+	t.Setenv("DWIZARD_MODE", "old")
+	if got := Getenv("MODE"); got != "old" {
+		t.Errorf("old variable: got %q", got)
+	}
+	t.Setenv("AI_FACTORIO_MODE", "new")
+	if got := Getenv("MODE"); got != "new" {
+		t.Errorf("both variables: got %q", got)
+	}
+
+	root := t.TempDir()
+	check := func(want string) {
+		t.Helper()
+		if got := dataDir(root); got != filepath.Join(root, want) {
+			t.Errorf("data folder: got %s, want %s", got, want)
+		}
+	}
+	check(".ai-factorio")
+	os.Mkdir(filepath.Join(root, ".dwizard"), 0o755)
+	check(".dwizard")
+	os.Mkdir(filepath.Join(root, ".ai-factorio"), 0o755)
+	check(".ai-factorio")
 }

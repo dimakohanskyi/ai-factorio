@@ -96,7 +96,7 @@ The PR body is for a human reviewer. Keep it short: 15 lines or fewer. Use this 
 ## Not verified / risks
 - <item>: <reason>
 
-Plan and reports: `dwizard-store/changes/<change>/`
+Plan and reports: `ai-factorio-store/changes/<change>/`
 ```
 
 - Write it in ASD-STE100 Simplified Technical English (`writing-style.md`), at about 80% strictness: follow the STE rules in most sentences. Break a rule only when it keeps a technical fact exact. Keep code names, paths, and commands exactly as they are.
@@ -106,7 +106,7 @@ Plan and reports: `dwizard-store/changes/<change>/`
 
 ### Labels and comments
 
-- Never add PR labels. The factory's `evidence` step sets the only one, `dwizard:ready`.
+- Never add PR labels. The factory's `evidence` step sets the only one, `ai-factorio:ready`.
 - Never post a summary comment on the PR. The `evidence` step posts the one PR comment of a change.
 - A step that judges a PR writes its full report to `<change_dir>/reviews/<step>--<repo>.md`,
   for example `reviews/qa--dwizard-mock.md`. Overwrite it each round.

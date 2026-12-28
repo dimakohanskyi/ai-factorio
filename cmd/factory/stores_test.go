@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"dwizard-factory/internal/config"
-	"dwizard-factory/internal/sandbox"
+	"ai-factorio/internal/config"
+	"ai-factorio/internal/sandbox"
 )
 
 // factoryRoot points the factory at an empty source tree, so no real store is seen.
@@ -19,8 +19,8 @@ func factoryRoot(t *testing.T) string {
 	old := config.Root
 	config.Root = root
 	t.Cleanup(func() { config.Root = old })
-	t.Setenv("DWIZARD_HOME", t.TempDir())
-	t.Setenv("DWIZARD_STORE", "")
+	t.Setenv("AI_FACTORIO_HOME", t.TempDir())
+	t.Setenv("AI_FACTORIO_STORE", "")
 	write(t, filepath.Join(root, "skillsets", "spec-driven", "explorer-role.md"), "# Explorer role\n")
 	return root
 }
@@ -86,7 +86,7 @@ func TestInitStore(t *testing.T) {
 
 func TestResolveStore(t *testing.T) {
 	factoryRoot(t)
-	if s, err := resolveStore("start", "", "T-1"); err != nil || s != legacyStore {
+	if s, err := resolveStore("start", "", "T-1"); err != nil || s != defaultStore {
 		t.Fatalf("no stores: %q %v", s, err)
 	}
 	app := filepath.Join(config.StoresDir(), "app")
@@ -125,9 +125,9 @@ func TestResolveStore(t *testing.T) {
 			t.Errorf("%v: no error, got %q", c, s)
 		}
 	}
-	t.Setenv("DWIZARD_STORE", app)
+	t.Setenv("AI_FACTORIO_STORE", app)
 	if s, err := resolveStore("start", "", "T-1"); err != nil || s != app {
-		t.Errorf("$DWIZARD_STORE: %q %v", s, err)
+		t.Errorf("$AI_FACTORIO_STORE: %q %v", s, err)
 	}
 }
 

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"dwizard-factory/internal/config"
+	"ai-factorio/internal/config"
 )
 
 func TestBuildContext(t *testing.T) {
@@ -68,8 +68,8 @@ esac
 		return string(b)
 	}
 	first := runs()
-	for _, want := range []string{"run --name dwizard-setup-", "python:3.12-slim sh -c pip install poetry", "commit -c LABEL dwizard.check=1",
-		"-v dwizard-cache-.github-root_.cache:/root/.cache " + tag + " sh -c poetry run pytest -k 'a and b'"} {
+	for _, want := range []string{"run --name ai-factorio-setup-", "python:3.12-slim sh -c pip install poetry", "commit -c LABEL ai-factorio.check=1",
+		"-v ai-factorio-cache-.github-root_.cache:/root/.cache " + tag + " sh -c poetry run pytest -k 'a and b'"} {
 		if !strings.Contains(first, want) {
 			t.Errorf("first run: missing %q in\n%s", want, first)
 		}

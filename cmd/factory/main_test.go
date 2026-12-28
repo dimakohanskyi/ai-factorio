@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"dwizard-factory/internal/sandbox"
+	"ai-factorio/internal/sandbox"
 )
 
 func TestSyncRepos(t *testing.T) {

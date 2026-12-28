@@ -26,12 +26,31 @@ func sourceRoot() string {
 // StoresDir holds the stores that live inside the factory folder (git-ignored).
 func StoresDir() string { return filepath.Join(Root, "stores") }
 
-// dir is .dwizard/ in Root (git-ignored), or $DWIZARD_HOME.
+// Getenv is $AI_FACTORIO_<name>, else the $DWIZARD_<name> of the old product name (D65).
+func Getenv(name string) string {
+	if v := os.Getenv("AI_FACTORIO_" + name); v != "" {
+		return v
+	}
+	return os.Getenv("DWIZARD_" + name)
+}
+
+// dir is $AI_FACTORIO_HOME, else .ai-factorio/ in Root (git-ignored).
 func dir() string {
-	if d := os.Getenv("DWIZARD_HOME"); d != "" {
+	if d := Getenv("HOME"); d != "" {
 		return d
 	}
-	return filepath.Join(Root, ".dwizard")
+	return dataDir(Root)
+}
+
+// dataDir keeps using the .dwizard/ of an older setup until .ai-factorio/ exists. Nothing is moved.
+func dataDir(root string) string {
+	d, old := filepath.Join(root, ".ai-factorio"), filepath.Join(root, ".dwizard")
+	if _, err := os.Stat(d); os.IsNotExist(err) {
+		if _, err := os.Stat(old); err == nil {
+			return old
+		}
+	}
+	return d
 }
 
 // StatsFile is the database of all agent runs of all stores.

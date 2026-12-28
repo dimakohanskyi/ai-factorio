@@ -27,7 +27,7 @@ agents:
 #   builder: { agent: claude,  cpus: 4, memory: 6g }
 #   checker: { agent: claude,  cpus: 2, memory: 3584m }
 
-# Modes: named sets of sandboxes, agents, models and budget. Switch with `mode:` here, `--mode`, or $DWIZARD_MODE.
+# Modes: named sets of sandboxes, agents, models and budget. Switch with `mode:` here, `--mode`, or $AI_FACTORIO_MODE.
 # The active mode replaces the top-level sandboxes, agents and models above; its budget overrides budget fields
 # that it sets. A step runs the agent of its sandbox. models: step id (pipeline.yaml) -> model.
 # modes:

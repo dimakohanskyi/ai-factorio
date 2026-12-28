@@ -15,7 +15,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"dwizard-factory/internal/sandbox"
+	"ai-factorio/internal/sandbox"
 )
 
 // Row is one agent run. Log and Offset say where it is in the logs: a second write of the same run is ignored.

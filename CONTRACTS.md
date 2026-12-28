@@ -1,4 +1,4 @@
-# dwizard-factory: contracts
+# ai-factorio: contracts
 
 The shapes every part agrees on. Tasks in `tasks/` build against this file.
 If a task needs to change a contract, it stops and says so; it does not change it alone.
@@ -8,9 +8,9 @@ Decisions behind it: `DECISIONS.md` (D1..D29).
 
 ```
 pr-projects/
-  dwizard-factory/            the factory (this repo)
+  ai-factorio/              the factory (this repo)
     DECISIONS.md  CONTRACTS.md  tasks/
-    go.mod                    module dwizard-factory
+    go.mod                    module ai-factorio
     cmd/factory/              CLI entry (main.go)
     internal/config/          load factory.yaml, pipeline.yaml
     internal/run/             runner: steps, done checks, loop, budgets, state
@@ -22,13 +22,13 @@ pr-projects/
     factory.example.yaml      example config (section 2)
     skillsets/spec-driven/    the skill set (section 7)
     lab/<store name>/         skill lab of one store (D47, D59); gitignored
-  dwizard-store/              a store outside the factory: tickets and changes (D10, D17).
+  ai-factorio-store/        a store outside the factory: tickets and changes (D10, D17).
     factory.yaml              this store's config (section 2)
     instructions.md           optional: project text for the pipeline agents (section 9)
     tickets/<id>.md
     changes/<change>/         (section 4)
-  dwizard-mock/               mock Go service (D15, D16)
-  dwizard-mock-client/        mock Go client (C2)
+  dwizard-mock/             mock Go service (D15, D16)
+  dwizard-mock-client/      mock Go client (C2)
 ```
 
 Nothing in another project or in the OpenSpec fork is written. Reading them for reference is fine.
@@ -37,7 +37,7 @@ Nothing in another project or in the OpenSpec fork is written. Reading them for 
 
 ```yaml
 version: 1
-skillsets: ../dwizard-factory/skillsets      # optional: host path, mounted ro at /skillsets; default: the factory's own
+skillsets: ../ai-factorio/skillsets      # optional: host path, mounted ro at /skillsets; default: the factory's own
 prefix: APP                                  # optional: ticket Ids are APP-<n>; default T (D63)
 skillset: spec-driven                        # default set for every agent step
 agents:
@@ -126,7 +126,7 @@ changes/<change>/
   checks.yaml          written by intake (D32): <repo>: { build: <cmd>, lint: <cmd>, test: <cmd> }, found in the
                        repo (CI, Makefile, package.json, AGENTS.md), run with docker. factory.yaml `checks:` wins per name.
                        Format 2 (D40, when ctx `checks_format` is 2): <repo>: { image, setup, cache, build, lint, test } with
-                       plain commands; ctx.Checks wraps them into `docker run` in the cached image dwizard-check:<hash>.
+                       plain commands; ctx.Checks wraps them into `docker run` in the cached image ai-factorio-check:<hash>.
                        A check that is in neither fails its cmd step with exit 2 and a message.
   ticket.md            copy of tickets/<id>.md at start. Its `Size: quick|large|review` line (default normal) picks the flow (D38, D45, D46); state.json `size` keeps it.
                        A review ticket has one `PR: owner/repo#n` (or PR URL) or `Range: owner/repo base..head` line per repo; they set the repos and PRs, and state.json `sha` keeps the reviewed heads, `base` the start of a range (its `pr` is 0).
@@ -184,7 +184,7 @@ Reviewer steps (qa, any checker step that judges a PR) write a result file (the 
 and their full report to `reviews/<step>--<repo>.md` (overwritten each round). They set no PR label and post no summary
 comment (D31); on GitHub they post only inline comments on lines that need a human. `<step>` is always ctx `step`, never
 the skill name: the `review` skill run as step `qa` writes `reviews/qa--<repo>.md`.
-The `evidence` step posts the one PR comment (marker `<!-- dwizard -->`, edited on a rerun) from the RESULTS, YOUR CHECKS and proof tables of the QA report. It sets the label `dwizard:ready` only when every check is proven (D50).
+The `evidence` step posts the one PR comment (marker `<!-- ai-factorio -->`, edited on a rerun) from the RESULTS, YOUR CHECKS and proof tables of the QA report. It sets the label `ai-factorio:ready` only when every check is proven (D50).
 
 Feedback loop (D25): when a verdict sends work back, the runner gives the `back_to` step the
 `feedback` of every failing result in that round, in its prompt (section 9).
@@ -281,7 +281,7 @@ var Host struct {
 ```
 Checker clones are `/work/<repo>/pr<n>`, shared by the steps of one PR (EnsureClone has no step argument).
 
-Sandboxes (D8), named `dwizard-<store folder>-<key>` (D36), built once and reused. Each runs one agent, its image (D30):
+Sandboxes (D8), named `ai-factorio-<store folder>-<key>` (D36), built once and reused. Each runs one agent, its image (D30):
 thinker, builder and checker = copilot (D34). An agent step's `agent` must match its sandbox.
 | key | repos | store changes/ | network | mounts |
 |---|---|---|---|---|
@@ -333,8 +333,8 @@ factory init <name> --repo <path> [--agent claude|copilot] [--prefix P]   new st
 An edited `tickets/<id>.md` (D51): `resume` copies it into the change, records the changed lines in `answers.md` and starts again from the first step, whatever `--from` says. `approve` refuses until then. A changed `Size:` or a new repo needs a new change.
 
 `start`, `resume`, `approve`, `explore` and `lab` first run `git pull --ff-only origin <base>` in every factory.yaml repo that has `github:`, and stop if a checkout is not on `<base>` or the pull fails (not with `--fake-agent`).
-Global flag: `--store <name|path>`. Without it (D63): `tui` and `web` ask when there are several stores; other commands take `$DWIZARD_STORE`, else the only store, else, of several, the one that the ticket prefix or ticket file (`start`) or the change name (change commands) points to, and stop if that is not exactly one. With no store: `../dwizard-store`.
+Global flag: `--store <name|path>`. Without it (D63): `tui` and `web` ask when there are several stores; other commands take `$AI_FACTORIO_STORE`, else the only store, else, of several, the one that the ticket prefix or ticket file (`start`) or the change name (change commands) points to, and stop if that is not exactly one. With no store: `../ai-factorio-store`.
 `factory web` reads the lab but does not change it (D61). `GET /api/lab`: `{busy, skills, reports: [{skill, file, date}]}`, newest report first. `GET /api/lab/reports/<skill>/<name>.md`: the text of one report. Only regular `.md` files in `reports/<skill>/` are served. All other paths, hidden names and symlinks give 404, because the lab can hold passwords.
 `GET /api/runs`: `{project, runs: [{at, project, change, step, repo, round, agent, model, mode, verdict, usd, credits, seconds, input, output, cache_read, cache_write, exit}]}`, the recorded agent runs of all projects, newest first; `project` is the one of this store. No log paths are sent. No database is an empty list.
-`factory tui` opens in the mode last picked with `M` for that store (`.dwizard/last-mode.yaml`); `--mode` and `$DWIZARD_MODE` win over it.
+`factory tui` opens in the mode last picked with `M` for that store (`.ai-factorio/last-mode.yaml`); `--mode` and `$AI_FACTORIO_MODE` win over it.
 Test flag: `--fake-agent` makes `sandbox.Run` write a canned result instead of calling sbx.

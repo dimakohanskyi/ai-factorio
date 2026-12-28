@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"dwizard-factory/internal/sandbox"
+	"ai-factorio/internal/sandbox"
 )
 
 // The Lab window (D61) reads the skill lab. The lab can hold passwords, so the page gets skill names and

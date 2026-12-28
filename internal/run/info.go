@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"dwizard-factory/internal/config"
-	cj "dwizard-factory/internal/ctx"
+	"ai-factorio/internal/config"
+	cj "ai-factorio/internal/ctx"
 )
 
 // Status returns a text status of one change, or one line per change when change is empty.

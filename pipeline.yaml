@@ -1,4 +1,4 @@
-# dwizard-factory pipeline. Contract: CONTRACTS.md section 3. Decisions: D6, D11, D22, D25.
+# ai-factorio pipeline. Contract: CONTRACTS.md section 3. Decisions: D6, D11, D22, D25.
 # Steps run in order. A `parallel:` entry runs its steps at once.
 # To add a step, edit this file only (D22).
 # `sizes: [...]` on a step limits it to those flows; no `sizes` = all writing flows, not review (D38, D45, D46).

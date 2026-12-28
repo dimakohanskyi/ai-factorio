@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"dwizard-factory/internal/sandbox"
+	"ai-factorio/internal/sandbox"
 )
 
 // prompts runs the consult rig and returns every agent prompt, with the store path taken out.

@@ -8,15 +8,15 @@ import (
 	"strings"
 	"testing"
 
-	"dwizard-factory/internal/config"
-	"dwizard-factory/internal/sandbox"
+	"ai-factorio/internal/config"
+	"ai-factorio/internal/sandbox"
 )
 
 // realPipeline runs the rig on the pipeline.yaml of the factory, past the approve gate.
 func realPipeline(t *testing.T, verdicts string) *rig {
 	t.Helper()
-	t.Setenv("DWIZARD_FAKE_VERDICTS", verdicts)
-	t.Setenv("DWIZARD_HOME", t.TempDir()) // the QA slots of the test, not those of the real runs
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", verdicts)
+	t.Setenv("AI_FACTORIO_HOME", t.TempDir()) // the QA slots of the test, not those of the real runs
 	g := newRig(t, "svc")
 	p, err := config.LoadPipeline("../../pipeline.yaml")
 	must(t, err)

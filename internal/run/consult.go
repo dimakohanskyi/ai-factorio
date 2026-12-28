@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"dwizard-factory/internal/config"
-	cj "dwizard-factory/internal/ctx"
-	"dwizard-factory/internal/sandbox"
-	"dwizard-factory/internal/stats"
+	"ai-factorio/internal/config"
+	cj "ai-factorio/internal/ctx"
+	"ai-factorio/internal/sandbox"
+	"ai-factorio/internal/stats"
 )
 
 const maxConsults = 3 // per change

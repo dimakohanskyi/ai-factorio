@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"dwizard-factory/internal/config"
-	cj "dwizard-factory/internal/ctx"
-	"dwizard-factory/internal/run"
-	"dwizard-factory/internal/stats"
+	"ai-factorio/internal/config"
+	cj "ai-factorio/internal/ctx"
+	"ai-factorio/internal/run"
+	"ai-factorio/internal/stats"
 )
 
 type stepRun struct {
