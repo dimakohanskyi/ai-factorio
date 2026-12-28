@@ -72,7 +72,7 @@ func TestPipelineSizes(t *testing.T) {
 }
 
 func TestModes(t *testing.T) {
-	t.Setenv("DWIZARD_MODE", "")
+	t.Setenv("AI_FACTORIO_MODE", "")
 	dir := t.TempDir()
 	write := func(body string) {
 		if err := os.WriteFile(filepath.Join(dir, "factory.yaml"), []byte("version: 1\n"+body), 0o644); err != nil {
@@ -93,9 +93,9 @@ modes:
 	if f, err = LoadFactoryMode(dir, "b"); err != nil || f.Sandboxes["thinker"].Agent != "copilot" || f.Budget.ChangeUSD != 1 {
 		t.Fatalf("mode b: %+v %v", f, err)
 	}
-	t.Setenv("DWIZARD_MODE", "b")
+	t.Setenv("AI_FACTORIO_MODE", "b")
 	if f, _ = LoadFactoryMode(dir, ""); f.ModeName != "b" {
-		t.Errorf("$DWIZARD_MODE: got %q", f.ModeName)
+		t.Errorf("$AI_FACTORIO_MODE: got %q", f.ModeName)
 	}
 	if _, err = LoadFactoryMode(dir, "zzz"); err == nil || !strings.Contains(err.Error(), "a, b") {
 		t.Errorf("unknown mode: got %v", err)
@@ -105,7 +105,7 @@ modes:
 		t.Error("mode on a store without modes: want error")
 	}
 	if f, err = LoadFactoryMode(dir, ""); err != nil || f.ModeName != "" {
-		t.Errorf("no modes, $DWIZARD_MODE set: got %+v %v", f, err)
+		t.Errorf("no modes, $AI_FACTORIO_MODE set: got %+v %v", f, err)
 	}
 }
 

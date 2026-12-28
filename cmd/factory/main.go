@@ -1,4 +1,4 @@
-// Command factory drives dwizard-factory. Contract: CONTRACTS.md section 10.
+// Command factory drives ai-factorio. Contract: CONTRACTS.md section 10.
 package main
 
 import (
@@ -13,11 +13,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"dwizard-factory/internal/config"
-	"dwizard-factory/internal/run"
-	"dwizard-factory/internal/sandbox"
-	"dwizard-factory/internal/tui"
-	"dwizard-factory/internal/web"
+	"ai-factorio/internal/config"
+	"ai-factorio/internal/run"
+	"ai-factorio/internal/sandbox"
+	"ai-factorio/internal/tui"
+	"ai-factorio/internal/web"
 )
 
 const usage = `usage:
@@ -53,9 +53,9 @@ func run1(args []string) error {
 	}
 	cmd := args[0]
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
-	store := fs.String("store", "", "store name or folder (default: $DWIZARD_STORE, else found in the configured stores)")
+	store := fs.String("store", "", "store name or folder (default: $AI_FACTORIO_STORE, else found in the configured stores)")
 	pipeline := fs.String("pipeline", "", "pipeline.yaml (default: the one in the factory source tree)")
-	mode := fs.String("mode", "", "mode from factory.yaml modes: (default $DWIZARD_MODE, else mode: in the file)")
+	mode := fs.String("mode", "", "mode from factory.yaml modes: (default $AI_FACTORIO_MODE, else mode: in the file)")
 	fake := fs.Bool("fake-agent", false, "write canned results instead of running agents")
 	change := fs.String("change", "", "change name")
 	repos := fs.String("repos", "", "comma-separated target repos")
@@ -125,7 +125,7 @@ func run1(args []string) error {
 			m = sm
 		}
 	}
-	if cmd == "tui" && m == "" && os.Getenv("DWIZARD_MODE") == "" {
+	if cmd == "tui" && m == "" && config.Getenv("MODE") == "" {
 		m = config.LastMode(*store)
 	}
 	f, err := config.LoadFactoryMode(*store, m)

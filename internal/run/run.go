@@ -22,10 +22,10 @@ import (
 	"syscall"
 	"time"
 
-	"dwizard-factory/internal/config"
-	cj "dwizard-factory/internal/ctx"
-	"dwizard-factory/internal/sandbox"
-	"dwizard-factory/internal/stats"
+	"ai-factorio/internal/config"
+	cj "ai-factorio/internal/ctx"
+	"ai-factorio/internal/sandbox"
+	"ai-factorio/internal/stats"
 
 	"gopkg.in/yaml.v3"
 )
@@ -948,7 +948,7 @@ func (r *Runner) exec(ctx context.Context, s config.Step, repo string, round, pr
 	}
 	r.event(s.ID, repo, round, "context", ctxPath)
 	r.event(s.ID, repo, round, "prompt", prompt)
-	r.event(s.ID, repo, round, "agent", fmt.Sprintf("%s · %s · dwizard-%s · timeout %s · log %s", s.Agent, model, s.Sandbox, timeout, logPath))
+	r.event(s.ID, repo, round, "agent", fmt.Sprintf("%s · %s · ai-factorio-%s · timeout %s · log %s", s.Agent, model, s.Sandbox, timeout, logPath))
 	began := time.Now()
 	out, err := r.H.Run(sctx, sandbox.Step{
 		Sandbox: s.Sandbox, Agent: s.Agent, Model: model, Prompt: prompt, WorkDir: workDir,

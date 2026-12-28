@@ -11,17 +11,17 @@ import (
 	"testing"
 	"time"
 
-	"dwizard-factory/internal/config"
-	"dwizard-factory/internal/sandbox"
+	"ai-factorio/internal/config"
+	"ai-factorio/internal/sandbox"
 )
 
 // queueRig is a store at its approve gate, on the real pipeline. All rigs of a test share the slots folder.
 func queueRig(t *testing.T, slots int, verdicts string) *rig {
 	t.Helper()
-	home := os.Getenv("DWIZARD_HOME")
+	home := os.Getenv("AI_FACTORIO_HOME")
 	g := realPipeline(t, verdicts)
 	if home != "" {
-		t.Setenv("DWIZARD_HOME", home)
+		t.Setenv("AI_FACTORIO_HOME", home)
 	}
 	g.r.F.QASlots = slots
 	must(t, g.r.Start(context.Background(), "T-1", "c", nil))
@@ -37,7 +37,7 @@ func fastPoll(t *testing.T) {
 // Three stores, two slots: never three QA at once, and all three end.
 func TestQueueTwoSlots(t *testing.T) {
 	fastPoll(t)
-	t.Setenv("DWIZARD_HOME", t.TempDir())
+	t.Setenv("AI_FACTORIO_HOME", t.TempDir())
 	var now, peak atomic.Int32
 	var wg sync.WaitGroup
 	var rigs []*rig
@@ -81,7 +81,7 @@ func TestQueueTwoSlots(t *testing.T) {
 // A stop during the wait ends the run, and QA never starts. Steps before qa did not wait.
 func TestQueueStop(t *testing.T) {
 	fastPoll(t)
-	t.Setenv("DWIZARD_HOME", t.TempDir())
+	t.Setenv("AI_FACTORIO_HOME", t.TempDir())
 	held, err := lockFile(config.SlotFile(1))
 	must(t, err)
 	defer held.Close()
@@ -110,7 +110,7 @@ func TestQueueStop(t *testing.T) {
 // A QA that fails gives its slot back: with one slot, the next rounds still run.
 func TestQueueFreedAfterFailure(t *testing.T) {
 	fastPoll(t)
-	t.Setenv("DWIZARD_HOME", t.TempDir())
+	t.Setenv("AI_FACTORIO_HOME", t.TempDir())
 	g := queueRig(t, 1, "qa=changes,qa=pass")
 	must(t, g.r.Approve(context.Background(), "c", ""))
 	if st := g.state(t); st.Waiting != "human" || st.Runs["qa--svc"] != 2 {
@@ -132,7 +132,7 @@ func TestQueueFreedAfterKill(t *testing.T) {
 		}
 		return
 	}
-	t.Setenv("DWIZARD_HOME", t.TempDir())
+	t.Setenv("AI_FACTORIO_HOME", t.TempDir())
 	cmd := exec.Command(os.Args[0], "-test.run=^TestQueueFreedAfterKill$")
 	cmd.Env = append(os.Environ(), "SLOT_HELPER=1")
 	out, err := cmd.StdoutPipe()

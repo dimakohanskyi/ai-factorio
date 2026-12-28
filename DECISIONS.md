@@ -1,4 +1,4 @@
-# dwizard-factory: decisions
+# ai-factorio: decisions
 
 A software factory that is independent of any one project and of OpenSpec.
 Built next to an older factory, not inside it.
@@ -332,3 +332,11 @@ A new user had to make a sibling folder, copy two files, edit paths by hand and 
 
 The user does not want the macOS one (`osascript`).
 - **Telegram is the only notification channel.** Without a `telegram:` block in `factory.yaml` there are no notifications.
+
+## D65 · The identifiers are ai-factorio too
+
+Replaces the last point of D62 about the name. Entries above keep the old `dwizard` names.
+- **All identifiers are renamed:** module, variables, local data folder, sandbox, image and cache names, PR label and markers.
+- **Old setups keep working.** `$DWIZARD_*` is read when `$AI_FACTORIO_*` is unset. `.dwizard/` is used until `.ai-factorio/` exists. Old PR comments are updated and the old label is removed. `../dwizard-store` is still found.
+- **Sandboxes are not migrated.** New ones are created on the next run; remove the `dwizard-*` ones with `sbx rm`.
+- **`dwizard-mock` and `dwizard-mock-client` keep their names:** they are real repos.

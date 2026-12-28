@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"dwizard-factory/internal/config"
-	"dwizard-factory/internal/stats"
+	"ai-factorio/internal/config"
+	"ai-factorio/internal/stats"
 )
 
 // events turns "event step repo round detail" lines into events.jsonl, one second apart.
@@ -148,7 +148,7 @@ func TestLogRound(t *testing.T) {
 
 func TestCosts(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("DWIZARD_HOME", home)
+	t.Setenv("AI_FACTORIO_HOME", home)
 	s := newServer(t)
 	get := func() (got map[string][]costRow) {
 		w := do(t, s, "GET", "/api/costs", nil)

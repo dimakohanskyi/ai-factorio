@@ -2,7 +2,7 @@
 
 `internal/sandbox` builds them; there is nothing to do by hand. The first step that needs one creates it.
 
-| Name (`dwizard-<store folder>-` + key, D36) | Agent (image) | Used by |
+| Name (`ai-factorio-<store folder>-` + key, D36) | Agent (image) | Used by |
 |---|---|---|
 | `thinker` | copilot | per-change agent steps (intake, propose, plan-review, pr-intake) |
 | `builder` | copilot | apply, quick, cmd steps (preflight, ci, evidence, verdict) |
@@ -27,7 +27,7 @@ Mounts (same in all three):
 
 | In the sandbox | From the host | Mode |
 |---|---|---|
-| `~/Library/Caches/dwizard/<name>` (its host path) | empty folder | rw (sbx needs a writable primary workspace) |
+| `~/Library/Caches/ai-factorio/<name>` (its host path) | empty folder | rw (sbx needs a writable primary workspace) |
 | `/store` | the store | ro |
 | `/store/changes` | `<store>/changes` | rw |
 | `/store/tickets` | `<store>/tickets` | rw, thinker only (D35) |
@@ -36,7 +36,7 @@ Mounts (same in all three):
 
 Clones: builder `/work/<repo>/<change>` (branch `<change>`), checker `/work/<repo>/pr<n>`.
 
-Network: per-sandbox rules only (`sbx policy ls dwizard-<key>`); the global policy is never changed.
+Network: per-sandbox rules only (`sbx policy ls ai-factorio-<key>`); the global policy is never changed.
 `network:` in `factory.yaml` allows more hosts for `thinker`, `builder` or `checker`. It cannot deny or remove a rule,
 and GitHub hosts and wildcards are refused. Thinker denies GitHub writes; checker denies push, merge,
 PR reviews over REST (rules apply when the sandbox is created: remove an old one), and contents/git-data writes
@@ -54,10 +54,10 @@ Auth: all three sandboxes use copilot, with the `github` secret (copilot image o
 
 Size: thinker 1 CPU / 2 GB, builder 4 CPUs / 6 GB (every change's apply and checks share it), checker 2 CPUs / 3.5 GB.
 
-Docker space: when a change is done the runner prunes every sandbox (unused images except `dwizard-check:*` from the last 7 days, stopped containers, volumes other than `dwizard-cache-*`). `factory prune` does it by hand.
+Docker space: when a change is done the runner prunes every sandbox (unused images except `ai-factorio-check:*` from the last 7 days, stopped containers, volumes other than `ai-factorio-cache-*`). `factory prune` does it by hand.
 
-Changes to the table, the setup, `mcp:`, `network:` or `setup:` apply to new sandboxes only: `sbx rm dwizard-<store>-thinker dwizard-<store>-builder dwizard-<store>-checker` (see `sbx ls`).
+Changes to the table, the setup, `mcp:`, `network:` or `setup:` apply to new sandboxes only: `sbx rm ai-factorio-<store>-thinker ai-factorio-<store>-builder ai-factorio-<store>-checker` (see `sbx ls`).
 If you remove the thinker, the explorer conversations in it are deleted.
 
 Smoke test (one throwaway sandbox, removed at the end):
-`DWIZARD_SMOKE=1 go test ./internal/sandbox -run Smoke -v -timeout 30m`
+`AI_FACTORIO_SMOKE=1 go test ./internal/sandbox -run Smoke -v -timeout 30m`

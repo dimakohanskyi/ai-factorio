@@ -42,7 +42,7 @@ fi
 
 body=$(mktemp)
 {
-	printf '<!-- dwizard-review -->\n'
+	printf '<!-- ai-factorio-review -->\n'
 	if [ -z "$reasons" ]; then printf '✅ **ai-factorio review (dry run): would approve** `%.7s`\n' "$sha"
 	else printf '⚠️ **ai-factorio review (dry run): would not approve** `%.7s`\n\n%s' "$sha" "$reasons"; fi
 	report="$d/reviews/qa--$repo.md"
@@ -53,7 +53,7 @@ body=$(mktemp)
 	fi
 } >"$body"
 
-id=$(gh api "repos/$gh_repo/issues/$pr/comments" --paginate -q ".[] | select(.user.login == \"$me\" and (.body | startswith(\"<!-- dwizard-review -->\"))) | .id" | head -1)
+id=$(gh api "repos/$gh_repo/issues/$pr/comments" --paginate -q ".[] | select(.user.login == \"$me\" and ((.body | startswith(\"<!-- ai-factorio-review -->\")) or (.body | startswith(\"<!-- dwizard-review -->\")))) | .id" | head -1)
 if [ -n "$id" ]; then gh api -X PATCH "repos/$gh_repo/issues/comments/$id" -F "body=@$body" >/dev/null
 else gh pr comment "$pr" --repo "$gh_repo" --body-file "$body"; fi
 

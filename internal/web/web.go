@@ -23,10 +23,10 @@ import (
 	"syscall"
 	"time"
 
-	"dwizard-factory/internal/config"
-	cj "dwizard-factory/internal/ctx"
-	"dwizard-factory/internal/run"
-	ui "dwizard-factory/web"
+	"ai-factorio/internal/config"
+	cj "ai-factorio/internal/ctx"
+	"ai-factorio/internal/run"
+	ui "ai-factorio/web"
 )
 
 // Server serves the API and the built page.

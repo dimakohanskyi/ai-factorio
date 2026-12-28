@@ -28,8 +28,9 @@ credentials*.json
 /stores/*
 !/stores/README.md
 # Local factory data: stores list, last choices, statistics
+/.ai-factorio/
 /.dwizard/
-# The real store config lives in dwizard-store; only the example belongs here.
+# The real store config lives in ai-factorio-store; only the example belongs here.
 factory.yaml
 !factory.example.yaml
 

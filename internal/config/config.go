@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"dwizard-factory/internal/sandbox"
+	"ai-factorio/internal/sandbox"
 
 	"gopkg.in/yaml.v3"
 )
@@ -25,7 +25,7 @@ type Factory struct {
 	Agents    map[string]Agent    `yaml:"agents"`
 	Sandboxes map[string]Sandbox  `yaml:"sandboxes"` // optional per sandbox (thinker, builder, checker): agent, cpus, memory
 	Models    map[string]string   `yaml:"models"`    // optional: step id -> model; wins over the step's model: and the agent's model:
-	Mode      string              `yaml:"mode"`      // the active mode when modes: is set. --mode and $DWIZARD_MODE win
+	Mode      string              `yaml:"mode"`      // the active mode when modes: is set. --mode and $AI_FACTORIO_MODE win
 	Modes     map[string]Mode     `yaml:"modes"`     // named sets of sandboxes, agents, models and budget; the active one replaces the top-level ones
 	ModeName  string              `yaml:"-"`         // the active mode, "" when the store has no modes
 	Budget    Budget              `yaml:"budget"`
@@ -169,8 +169,8 @@ type entry struct {
 
 func LoadFactory(storeDir string) (*Factory, error) { return LoadFactoryMode(storeDir, "") }
 
-// LoadFactoryMode loads factory.yaml and applies a mode: mode (from --mode), else $DWIZARD_MODE, else mode: in the file.
-// A store without modes: ignores $DWIZARD_MODE and refuses mode.
+// LoadFactoryMode loads factory.yaml and applies a mode: mode (from --mode), else $AI_FACTORIO_MODE, else mode: in the file.
+// A store without modes: ignores $AI_FACTORIO_MODE and refuses mode.
 func LoadFactoryMode(storeDir, mode string) (*Factory, error) {
 	dir, err := filepath.Abs(storeDir)
 	if err != nil {
@@ -288,7 +288,7 @@ func (f *Factory) useMode(name string) error {
 		return nil
 	}
 	if name == "" {
-		name = os.Getenv("DWIZARD_MODE")
+		name = Getenv("MODE")
 	}
 	if name == "" {
 		name = f.Mode

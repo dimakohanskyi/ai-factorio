@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"dwizard-factory/internal/config"
+	"ai-factorio/internal/config"
 )
 
 const pipelineYAML = `version: 1

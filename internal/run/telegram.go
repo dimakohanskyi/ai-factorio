@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"dwizard-factory/internal/config"
+	"ai-factorio/internal/config"
 )
 
 var tgClient = &http.Client{Timeout: 5 * time.Second}

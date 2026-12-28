@@ -18,10 +18,10 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"dwizard-factory/internal/config"
-	cj "dwizard-factory/internal/ctx"
-	"dwizard-factory/internal/run"
-	"dwizard-factory/internal/sandbox"
+	"ai-factorio/internal/config"
+	cj "ai-factorio/internal/ctx"
+	"ai-factorio/internal/run"
+	"ai-factorio/internal/sandbox"
 )
 
 var nowFn = time.Now // tests pin the clock

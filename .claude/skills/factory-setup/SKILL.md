@@ -50,7 +50,7 @@ already done. Run commands from the root of this repository.
 
 ## 5. Make the store
 
-If `stores/` or `.dwizard/stores.yaml` already has a store for this repo, use it and do not make a second one.
+If `stores/` or `.ai-factorio/stores.yaml` already has a store for this repo, use it and do not make a second one.
 
 ```bash
 ./bin/factory init <name> --repo <folder> --agent <claude|copilot> --prefix <PREFIX>

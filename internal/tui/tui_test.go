@@ -14,10 +14,10 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
-	"dwizard-factory/internal/config"
-	"dwizard-factory/internal/run"
-	"dwizard-factory/internal/sandbox"
-	"dwizard-factory/internal/stats"
+	"ai-factorio/internal/config"
+	"ai-factorio/internal/run"
+	"ai-factorio/internal/sandbox"
+	"ai-factorio/internal/stats"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/*.golden")
@@ -527,8 +527,8 @@ func TestFinishReview(t *testing.T) {
 }
 
 func TestSetMode(t *testing.T) {
-	t.Setenv("DWIZARD_HOME", t.TempDir())
-	t.Setenv("DWIZARD_MODE", "")
+	t.Setenv("AI_FACTORIO_HOME", t.TempDir())
+	t.Setenv("AI_FACTORIO_MODE", "")
 	defer func(p string) { sandbox.NamePrefix = p }(sandbox.NamePrefix)
 	dir := t.TempDir()
 	body := "version: 1\nmode: a\nmodes:\n  a: {}\n  b: {}\n"
@@ -561,7 +561,7 @@ func TestSetMode(t *testing.T) {
 
 // The Stats tab shows the runs of the database.
 func TestStatsScreen(t *testing.T) {
-	t.Setenv("DWIZARD_HOME", t.TempDir())
+	t.Setenv("AI_FACTORIO_HOME", t.TempDir())
 	m := &model{f: &config.Factory{}, w: 120, h: 30, cache: map[string]logInfo{}}
 	m.key("5")
 	if v := strings.Join(m.statsView(120, 20), "\n"); !strings.Contains(v, "no runs yet") {

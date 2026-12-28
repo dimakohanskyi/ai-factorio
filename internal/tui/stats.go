@@ -1,8 +1,8 @@
 package tui
 
 import (
-	"dwizard-factory/internal/config"
-	"dwizard-factory/internal/stats"
+	"ai-factorio/internal/config"
+	"ai-factorio/internal/stats"
 )
 
 // ── Stats screen ────────────────────────────────────────────────────────────

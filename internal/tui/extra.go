@@ -16,7 +16,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	cj "dwizard-factory/internal/ctx"
+	cj "ai-factorio/internal/ctx"
 )
 
 // ── Agent logs ──────────────────────────────────────────────────────────────

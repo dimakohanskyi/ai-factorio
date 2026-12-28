@@ -12,7 +12,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"dwizard-factory/internal/config"
+	"ai-factorio/internal/config"
 )
 
 type Ctx struct {
@@ -152,10 +152,10 @@ func Checks(f *config.Factory, change, repo string) map[string]string {
 // Keys of a format-2 checks block that are not checks.
 var notChecks = map[string]bool{"image": true, "setup": true, "cache": true}
 
-// CheckTag is the image the checks run in: dwizard-check:<hash of image and setup>. Same image and
+// CheckTag is the image the checks run in: ai-factorio-check:<hash of image and setup>. Same image and
 // setup = same tag, so every change and clone of every repo with that setup shares one image.
 func CheckTag(image, setup string) string {
-	return fmt.Sprintf("dwizard-check:%x", sha256.Sum256([]byte(image+"\n"+setup)))[:26]
+	return fmt.Sprintf("ai-factorio-check:%x", sha256.Sum256([]byte(image+"\n"+setup)))[:26]
 }
 
 // InImage turns format-2 checks (image, setup, cache, plain commands) into docker commands (D40).
@@ -168,7 +168,7 @@ func InImage(checks map[string]string, repo string) map[string]string {
 	tag, prep := image, ""
 	if setup != "" {
 		tag = CheckTag(image, setup)
-		prep = fmt.Sprintf(`{ docker image inspect %[1]s >/dev/null 2>&1 || { c=dwizard-setup-$$; docker run --name $c %[2]s sh -c %[3]s && docker commit -c "LABEL dwizard.check=1" $c %[1]s >/dev/null; s=$?; docker rm -f $c >/dev/null; [ $s = 0 ]; }; } && `,
+		prep = fmt.Sprintf(`{ docker image inspect %[1]s >/dev/null 2>&1 || { c=ai-factorio-setup-$$; docker run --name $c %[2]s sh -c %[3]s && docker commit -c "LABEL ai-factorio.check=1" $c %[1]s >/dev/null; s=$?; docker rm -f $c >/dev/null; [ $s = 0 ]; }; } && `,
 			tag, image, shq(setup))
 	}
 	vols := ""
@@ -187,9 +187,9 @@ func InImage(checks map[string]string, repo string) map[string]string {
 
 var volBad = regexp.MustCompile(`[^a-zA-Z0-9_.-]+`)
 
-// volName is the cache volume of one repo dir. Prune keeps volumes named dwizard-cache-*.
+// volName is the cache volume of one repo dir. Prune keeps volumes named ai-factorio-cache-*.
 func volName(repo, dir string) string {
-	return "dwizard-cache-" + volBad.ReplaceAllString(repo+"-"+strings.Trim(dir, "/"), "_")
+	return "ai-factorio-cache-" + volBad.ReplaceAllString(repo+"-"+strings.Trim(dir, "/"), "_")
 }
 
 // shq quotes s for sh as one word.

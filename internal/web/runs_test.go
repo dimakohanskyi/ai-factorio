@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"dwizard-factory/internal/config"
-	"dwizard-factory/internal/stats"
+	"ai-factorio/internal/config"
+	"ai-factorio/internal/stats"
 )
 
 func TestRuns(t *testing.T) {
-	t.Setenv("DWIZARD_HOME", t.TempDir())
+	t.Setenv("AI_FACTORIO_HOME", t.TempDir())
 	s := newServer(t)
 	w := do(t, s, "GET", "/api/runs", nil)
 	want := `{"project":"` + stats.Project(s.F.Dir) + `","runs":[]}` + "\n"

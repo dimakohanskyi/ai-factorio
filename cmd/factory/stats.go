@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 
-	"dwizard-factory/internal/config"
-	"dwizard-factory/internal/stats"
+	"ai-factorio/internal/config"
+	"ai-factorio/internal/stats"
 )
 
 // showStats prints the statistics. `import` first adds the runs of the logs of every configured store and of store.

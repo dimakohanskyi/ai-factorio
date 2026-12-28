@@ -68,17 +68,19 @@ The PR's code runs in the `checker` sandbox, which has your GitHub access: revie
 
 ## Use it
 
-Statistics: every agent run adds one row (model, step, cost, tokens, verdict) to `.dwizard/stats.db`. `factory stats` prints the cost for each step and compares models; `factory stats import` first reads the old agent logs; the TUI shows the same on tab `5`.
+Statistics: every agent run adds one row (model, step, cost, tokens, verdict) to `.ai-factorio/stats.db`. `factory stats` prints the cost for each step and compares models; `factory stats import` first reads the old agent logs; the TUI shows the same on tab `5`.
 
-Stores: `factory init <name> --repo <path>` makes one in `stores/<name>/` (git-ignored). A store kept in another place goes in `.dwizard/stores.yaml` (`stores: {name: /path/to/store}`; `$DWIZARD_HOME` sets another folder for that file). Each store has its own sandboxes, named `dwizard-<store folder>-<key>`.
+Stores: `factory init <name> --repo <path>` makes one in `stores/<name>/` (git-ignored). A store kept in another place goes in `.ai-factorio/stores.yaml` (`stores: {name: /path/to/store}`; `$AI_FACTORIO_HOME` sets another folder for that file). Each store has its own sandboxes, named `ai-factorio-<store folder>-<key>`.
 
 Which store a command uses:
 
 1. `--store`: a store name or a folder.
-2. `tui` and `web` ask, if there are several, with the last choice preselected. `$DWIZARD_STORE` is offered too.
-3. Other commands: `$DWIZARD_STORE`, else the only store.
+2. `tui` and `web` ask, if there are several, with the last choice preselected. `$AI_FACTORIO_STORE` is offered too.
+3. Other commands: `$AI_FACTORIO_STORE`, else the only store.
 4. With several stores, `start` finds the store by the ticket prefix (`prefix:` in `factory.yaml`), else by the ticket file. `status <change>`, `approve`, `resume` and the other change commands find it by the change name. If two stores match, give `--store`. `explore`, `lab`, `prune` and `status` without a change always need it.
-5. With no store at all: `../dwizard-store`.
+5. With no store at all: `../ai-factorio-store`, or `../dwizard-store` (the old name) if only that one exists.
+
+Older setups: `$DWIZARD_*` variables and the `.dwizard/` folder are still read (D65).
 
 ```bash
 go build -o bin/factory ./cmd/factory
@@ -242,9 +244,9 @@ make web && make build                        # web/dist needs Node once; go bui
 The image holds the binary, `pipeline.yaml` and `skillsets/`. You mount the store.
 
 ```bash
-make docker                                   # docker build -t dwizard-factory-web .
+make docker                                   # docker build -t ai-factorio-web .
 docker run --rm -p 127.0.0.1:7070:7070 \
-  -v "$PWD/../dwizard-store:/work/dwizard-store:ro" dwizard-factory-web
+  -v "$PWD/../ai-factorio-store:/work/ai-factorio-store:ro" ai-factorio-web
 docker logs <container>                       # the line with ?token=…; open it with 127.0.0.1:7070
 ```
 
@@ -310,7 +312,7 @@ sums cost in `state.json` and escalates past `budget.change_usd` / `budget.chang
 
 ## Change folder
 
-`dwizard-store/changes/<change>/` holds everything about one change: `ticket.md`, `intake.md`, `proposal.md`,
+`ai-factorio-store/changes/<change>/` holds everything about one change: `ticket.md`, `intake.md`, `proposal.md`,
 `design.md`, `tasks.md` (one `## <repo>` section per repo), `reviews/`, `results/`, `ctx/`, `logs/`,
 `state.json`, `events.jsonl`. Nothing about a change lives anywhere else.
 
@@ -318,16 +320,16 @@ sums cost in `state.json` and escalates past `budget.change_usd` / `budget.chang
 
 ```
 pr-projects/
-  dwizard-factory/       this repo: runner, CLI, TUI, pipeline, skill sets
-  dwizard-store/         tickets/ and changes/ (one folder per change), factory.yaml
-  dwizard-mock/          mock Go service, private GitHub repo, the factory's test target
-  dwizard-mock-client/   mock Go client of it, for changes across two repos
+  ai-factorio/         this repo: runner, CLI, TUI, pipeline, skill sets
+  ai-factorio-store/   tickets/ and changes/ (one folder per change), factory.yaml
+  dwizard-mock/        mock Go service, private GitHub repo, the factory's test target
+  dwizard-mock-client/ mock Go client of it, for changes across two repos
 ```
 
 | Path | What |
 |---|---|
 | `pipeline.yaml` | The steps, in order. Add or change a step here, never in Go. |
-| `factory.example.yaml` | Store config with comments: repos, checks, budgets, agents. The real one is `dwizard-store/factory.yaml`. |
+| `factory.example.yaml` | Store config with comments: repos, checks, budgets, agents. The real one is `ai-factorio-store/factory.yaml`. |
 | `skillsets/spec-driven/` | The skill set: `skills/<name>/SKILL.md`, `artifacts/` (rules + templates), `shared/` (writing style, conventions). |
 | `cmd/factory/` | The CLI. |
 | `internal/config` | Loads and checks `factory.yaml` and `pipeline.yaml`. |
@@ -340,7 +342,7 @@ pr-projects/
 
 ```bash
 go build ./... && go vet ./... && go test ./...           # fake agents, no sbx
-DWIZARD_SMOKE=1 go test ./internal/sandbox -run Smoke -v -timeout 30m   # one throwaway sandbox
+AI_FACTORIO_SMOKE=1 go test ./internal/sandbox -run Smoke -v -timeout 30m   # one throwaway sandbox
 go test ./internal/tui -update                            # rewrite the TUI golden files
 ```
 

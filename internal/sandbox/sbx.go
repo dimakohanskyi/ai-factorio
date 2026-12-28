@@ -38,12 +38,13 @@ var Host struct {
 
 // NamePrefix + key is the sandbox name. Tests change it so they never touch the real sandboxes.
 // The factory sets it per store (PrefixFor): a sandbox's mounts are fixed when it is created, so each store needs its own.
-var NamePrefix = "dwizard-"
+var NamePrefix = "ai-factorio-"
 
-// PrefixFor is the sandbox name prefix of a store folder: dwizard-<folder name>-, for example dwizard-my-project-store-.
-// With a mode it is dwizard-<folder name>-<mode>-: each mode has its own sandboxes, since a sandbox's agent is fixed at creation.
+// PrefixFor is the sandbox name prefix of a store folder: ai-factorio-<folder name>-, for example ai-factorio-my-project-store-.
+// With a mode it is ai-factorio-<folder name>-<mode>-: each mode has its own sandboxes, since a sandbox's agent is fixed at creation.
 func PrefixFor(storeDir, mode string) string {
-	s := strings.ToLower(strings.TrimPrefix(filepath.Base(storeDir), "dwizard-"))
+	s := strings.ToLower(filepath.Base(storeDir))
+	s = strings.TrimPrefix(strings.TrimPrefix(s, "ai-factorio-"), "dwizard-")
 	s = strings.Trim(regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(s, "-"), "-")
 	if s == "" {
 		s = "store"
@@ -51,7 +52,7 @@ func PrefixFor(storeDir, mode string) string {
 	if mode != "" {
 		s += "-" + mode
 	}
-	return "dwizard-" + s + "-"
+	return "ai-factorio-" + s + "-"
 }
 
 type box struct {
@@ -148,7 +149,7 @@ func sbxCreate(ctx context.Context, name string, b box) error {
 // so it is an empty folder; the real mounts are the extra ones at fixed paths.
 func scratchDir(name string) string {
 	d, _ := os.UserCacheDir()
-	return filepath.Join(d, "dwizard", name)
+	return filepath.Join(d, "ai-factorio", name)
 }
 
 // Configure overrides the agent, cpus and memory of a sandbox (from factory.yaml). Empty fields keep the default.
@@ -297,16 +298,16 @@ func setup(ctx context.Context, name, key string, b box) error {
 	return nil
 }
 
-// pruneScript frees a sandbox's docker: stopped containers and volumes other than the dwizard-cache-* check
+// pruneScript frees a sandbox's docker: stopped containers and volumes other than the ai-factorio-cache-* check
 // caches, always. Images no container uses go only when the docker disk is over $1 percent, because the next
 // change needs most of them again (D49): check images stay for a week after their commit, but over 85 percent
 // they go too. Images in use by a running check stay; an image a later step needs again is pulled or built again.
 const pruneScript = `used() { df -P /var/lib/docker | awk 'NR==2 { print $5+0 }'; }
 docker container prune -f >/dev/null
-docker volume ls -q | grep -v '^dwizard-cache-' | xargs -r docker volume rm >/dev/null 2>&1 || true
+docker volume ls -q | grep -v '^ai-factorio-cache-' | xargs -r docker volume rm >/dev/null 2>&1 || true
 if [ "$(used)" -gt "$1" ]; then
-  docker image prune -af --filter 'label!=dwizard.check' | tail -1
-  docker image prune -af --filter 'label=dwizard.check' --filter 'until=168h' | tail -1
+  docker image prune -af --filter 'label!=ai-factorio.check' | tail -1
+  docker image prune -af --filter 'label=ai-factorio.check' --filter 'until=168h' | tail -1
   [ "$(used)" -le 85 ] || docker image prune -af | tail -1
 fi
 echo "docker disk: $(used)% used"
