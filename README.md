@@ -36,9 +36,11 @@ A small fix can skip the plan (`Size: quick`). A large change gets an extra plan
 
 The map shows all your tickets on one page. The Hub holds the work that waits for you. Zoom with the wheel and move with the mouse or `W A S D`.
 
+The machines, belts and boxes are original 3D models made in Blender. You need Blender only to change a model: edit [model.py](web/src/map/factory/model.py), then run `blender -b -P web/src/map/factory/model.py`.
+
 ![The factory map in the browser](docs/screenshots/web-map.png)
 
-Click a box to see the full story of a ticket: every step, every repair round, the logs, the time and the cost. You can also answer, approve or run a step again here.
+Click a box to open its ticket. The window shows what the factory needs from you, the acceptance criteria and the cost. The other tabs show every step and repair round, the files and the activity. You can also answer, approve or run a step again here.
 
 ![The window of one ticket](docs/screenshots/web-ticket.png)
 
