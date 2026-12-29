@@ -77,12 +77,8 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
   sun.shadow.normalBias = .03
   scene.add(sun, new THREE.HemisphereLight('#a9b6c9', '#7a5c3a', 1.15))
 
-  // dirt goes on past the factory, into a haze: a turned camera sees no edge
-  scene.background = new THREE.Color('#4a3a28')
-  scene.fog = new THREE.Fog('#4a3a28', 120, 260)
-  const land = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#76593a', roughness: 1 }))
-  land.position.y = -.05
-  scene.add(land)
+  // the factory is a lit platform in the dark, so that the eye goes to it
+  scene.background = new THREE.Color('#121110')
   const factory = createFactory()
   scene.add(factory.group)
   let labOn = false
@@ -225,8 +221,6 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
       observer.disconnect()
       abort.abort()
       factory.dispose()
-      land.geometry.dispose()
-      land.material.dispose()
       environment.dispose()
       sun.shadow.dispose()
       ren.dispose()

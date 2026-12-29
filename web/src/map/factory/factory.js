@@ -63,13 +63,13 @@ function grime() {
 }
 
 /* ---------- the platform: dirt, a concrete floor, painted zones ---------- */
-const GROUND = { x0: -44, z0: -22, w: 88, h: 44 }
+const GROUND = { x0: -21, z0: -12.5, w: 56, h: 24.5 }
 function ground() {
-  const { x0, z0, w, h } = GROUND, U = 28, R = seeded(5), c = canvas(w * U, h * U), g = c.getContext('2d')
+  const { x0, z0, w, h } = GROUND, U = 36, R = seeded(5), c = canvas(w * U, h * U), g = c.getContext('2d')
   const blot = (n, x, y, a, b, colors, size) => { for (let i = 0; i < n; i++) { g.fillStyle = colors[i % colors.length]; g.beginPath(); g.ellipse(x + R() * a, y + R() * b, size * (.3 + R()), size * (.2 + R() * .7), R() * 3, 0, 7); g.fill() } }
   g.fillStyle = '#7d6040'; g.fillRect(0, 0, c.width, c.height)
-  blot(1400, 0, 0, c.width, c.height, ['#5c452c22', '#9a7b5422', '#4c522a1c'], 60)
-  blot(22000, 0, 0, c.width, c.height, ['#0003', '#c9a87844', '#3a2a1855', '#8c714b77', '#4c522a77'], 3)
+  blot(550, 0, 0, c.width, c.height, ['#5c452c22', '#9a7b5422', '#4c522a1c'], 60)
+  blot(9000, 0, 0, c.width, c.height, ['#0003', '#c9a87844', '#3a2a1855', '#8c714b77', '#4c522a77'], 3)
   const px = x => (x - x0) * U, pz = z => (z - z0) * U
   const rect = (x, z, a, b) => [px(x), pz(z), a * U, b * U]
   g.fillStyle = '#827d72'; g.fillRect(...rect(-19.5, -11.3, 46, 20.7))
@@ -85,8 +85,10 @@ function ground() {
     const x = R() * c.width, y = R() * c.height, r = 12 + R() * 40, q = g.createRadialGradient(x, y, 0, x, y, r)
     q.addColorStop(0, '#17110b77'); q.addColorStop(1, '#17110b00'); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r)
   }
-  const slab = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: texture(c), roughness: .95 }))
-  slab.position.set(x0 + w / 2, 0, z0 + h / 2)
+  const top = new THREE.MeshStandardMaterial({ map: texture(c), roughness: .95 })
+  const side = new THREE.MeshStandardMaterial({ color: '#3a2c1e', roughness: 1 })
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(w, 1.2, h), [side, side, top, side, side, side])
+  slab.position.set(x0 + w / 2, -.6, z0 + h / 2)
   slab.receiveShadow = true
   return slab
 }
@@ -330,8 +332,7 @@ export function createFactory() {
       group.traverse(o => {
         if (o.isInstancedMesh) o.dispose()
         if (!o.isSprite) o.geometry?.dispose()
-        o.material?.map?.dispose()
-        o.material?.dispose()
+        for (const m of [o.material ?? []].flat()) { m.map?.dispose(); m.dispose() }
       })
     },
   }
