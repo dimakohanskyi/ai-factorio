@@ -44,7 +44,7 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
   const abort = new AbortController(), signal = abort.signal
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const still = () => reduced.matches
-  const camera = createCamera(root, signal, still)
+  const camera = createCamera(root, gl, signal, still)
 
   /* ---------- scene and light ---------- */
   const scene = new THREE.Scene()
@@ -77,7 +77,12 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
   sun.shadow.normalBias = .03
   scene.add(sun, new THREE.HemisphereLight('#a9b6c9', '#7a5c3a', 1.15))
 
-  scene.background = new THREE.Color('#2b2415')
+  // dirt goes on past the factory, into a haze: a turned camera sees no edge
+  scene.background = new THREE.Color('#4a3a28')
+  scene.fog = new THREE.Fog('#4a3a28', 120, 260)
+  const land = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#76593a', roughness: 1 }))
+  land.position.y = -.05
+  scene.add(land)
   const factory = createFactory()
   scene.add(factory.group)
   let labOn = false
@@ -118,7 +123,7 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
     for (const [id, s] of Object.entries(STATIONS) as [Station, (typeof STATIONS)[Station]][]) {
       const n = id === 'merged' ? 0 : all.filter(it => it.box.at === id).length
       const text = id === 'lab' && labOn ? `${s.name} · in use` : n ? `${s.name} · ${n}` : s.name
-      tag('s-' + id, { station: id }, text, s.role, `${text}. ${s.role}.`, 'fmap-station', s.x, 0, s.labelZ).style.setProperty('--c', s.color)
+      tag('s-' + id, { station: id }, text, s.role, `${text}. ${s.role}.`, 'fmap-station', s.x, id === 'merged' ? 4.6 : id === 'hub' ? 1.2 : 3.4, id === 'hub' ? s.z - 2 : s.z - 1.5).style.setProperty('--c', s.color)
     }
     for (const [lane, name, dx, color] of [['answer', 'To answer', -1.9, '#e0701a'], ['merge', 'To merge', 1.9, '#5eb648']] as const) {
       const n = all.filter(it => it.box.at === 'hub' && (it.box.lane ?? 'answer') === lane).length
@@ -132,9 +137,7 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
       const onPad = it.resting && (b.at === 'hub' || b.at === 'approval')
       const onBelt = it.resting && b.mode === 'queue' && !onPad
       // every second tag in a queue sits higher, so that neighbours do not cover each other
-      // and a tag never goes up into the name of its station (21 is the height of a tag in pixels)
-      const roof = it.resting ? (p.z - .1 - STATIONS[b.at].labelZ - 21 / camera.scale) / camera.lift(1) : Infinity
-      const [y, z] = onPad ? [0, p.z + .5] : [Math.min(roof, p.y + 1.05 + (onBelt && Number(it.spot.slice(-1)) % 2 ? .9 : 0)), p.z - .1]
+      const [y, z] = onPad ? [0, p.z + .5] : [p.y + 1.15 + (onBelt && Number(it.spot.slice(-1)) % 2 ? .9 : 0), p.z]
       const cls = 'fmap-box' + (it.need ? ' fmap-need' : '') + (onPad || onBelt ? ' fmap-narrow' : '')
       if (it.more && (onPad || onBelt))   // the last place of a pad or a queue shows the counter
         tag('m-' + it.spot, { station: b.at }, '+' + (it.more + 1), '', `${it.more + 1} more boxes at ${at}`, cls, p.x, y, z)
@@ -148,13 +151,18 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
   }
 
   /* ---------- pointer: tags and models ---------- */
+  const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -.6), point = new THREE.Vector3()
   const hit = (X: number, Y: number): Pick | null => {
-    const g = camera.toGround(X, Y)
+    const ray = camera.ray(X, Y)
+    let near = Infinity, box: string | null = null
     for (const it of factory.crates()) {
-      const p = it.crate.position
-      if (!it.hidden && Math.abs(p.x - g.x) < .75 && Math.abs(p.z - camera.lift(p.y) - .35 - g.z) < .95) return { box: it.box.id }
+      if (it.hidden) continue
+      const d = ray.intersectObject(it.crate)[0]?.distance ?? Infinity
+      if (d < near) { near = d; box = it.box.id }
     }
-    for (const [id, s] of Object.entries(STATIONS)) if (Math.abs(s.x - g.x) < s.w && Math.abs(s.z - .4 - g.z) < s.d) return { station: id as Station }
+    if (box) return { box }
+    if (!ray.ray.intersectPlane(ground, point)) return null
+    for (const [id, s] of Object.entries(STATIONS)) if (Math.abs(s.x - point.x) < s.w && Math.abs(s.z - point.z) < s.d) return { station: id as Station }
     return null
   }
   let hovered: string | null = null
@@ -217,6 +225,8 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
       observer.disconnect()
       abort.abort()
       factory.dispose()
+      land.geometry.dispose()
+      land.material.dispose()
       environment.dispose()
       sun.shadow.dispose()
       ren.dispose()

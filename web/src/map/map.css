@@ -9,12 +9,12 @@
 .fmap-tags .fmap-station{z-index:1;font-size:15px;padding:3px 8px 4px;background:#1f1e1fe8;border-top:3px solid var(--c)}
 .fmap-station small{font-weight:400;font-size:13px;color:#ddd6ca}
 .fmap-tags .fmap-lane{font-size:14px;padding:1px 7px 2px}
-.fmap-tags .fmap-box{max-width:150px;padding:1px 6px 2px;background:#000c}
+.fmap-tags .fmap-box{z-index:2;max-width:150px;padding:1px 6px 2px;background:#000c}
 .fmap-tags .fmap-box.fmap-narrow{max-width:var(--w);padding:1px 2px 2px;font-size:13px;letter-spacing:-.2px}
 .fmap-tags .fmap-need{background:#e2442b}
 .fmap-tags button:hover{background:#e39827;color:#1a191a}.fmap-station:hover small{color:#1a191a}
 .fmap-tags .fmap-need:hover{background:#ff7a5f}
-.fmap-tags button:focus-visible{z-index:2}
+.fmap-tags button:focus-visible{z-index:3}
 .fmap button:focus-visible{outline:2px solid #fff;outline-offset:1px}
 .fmap-small .fmap-tags small{display:none}
 .fmap-small .fmap-tags button{font-size:13px;padding:2px 5px}

@@ -14,9 +14,9 @@ const texture = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THRE
 const ZA = -4.9, ZT = -3, ZR = -1.6, ZB = 6, ZF = 7.9, XE = 15.5, XW = -17.5, XF = -16, XM = 24.2
 export const LANE_Z = 5.42
 const P1 = '#4d8fd6', P2 = '#e0701a', P3 = '#5eb648', P4 = '#ffc53d'
-// x, z: centre of the building; belt: z of its belt; labelZ: where its name goes; w, d: half size of the click area
-const top = (name, role, x, color = P1) => ({ name, role, x, z: -8.1, belt: ZA, color, labelZ: -10.95, w: 1.7, d: 2 })
-const low = (name, role, x, color, w = 1.7) => ({ name, role, x, z: 3, belt: ZB, color, labelZ: .15, w, d: 2 })
+// x, z: centre of the building; belt: z of its belt; w, d: half size of the click area
+const top = (name, role, x, color = P1) => ({ name, role, x, z: -8.1, belt: ZA, color, w: 1.7, d: 2 })
+const low = (name, role, x, color, w = 1.7) => ({ name, role, x, z: 3, belt: ZB, color, w, d: 2 })
 export const STATIONS = {
   explorer: top('Explorer', 'Writes the ticket', -14.5),
   intake: top('Intake', 'Checks the ticket', -9),
@@ -29,11 +29,11 @@ export const STATIONS = {
   'gh-checks': low('GitHub checks', 'Waits for the PR', -1.4, P3),
   qa: low('QA', 'Runs the program', 4.8, P3, 3.3),
   evidence: low('Evidence', 'Reports on the PR', 10.7, P3),
-  hub: { name: 'Hub', role: 'Work that waits for you', x: 19.3, z: 2.4, belt: ZB, color: P4, labelZ: .1, w: 3.85, d: 2.4 },
-  merged: { name: 'Merged', role: 'Work is on main', x: 21.4, z: -5.2, color: P3, labelZ: -8.75, w: 3.2, d: 3.4 },
+  hub: { name: 'Hub', role: 'Work that waits for you', x: 19.3, z: 2.4, belt: ZB, color: P4, w: 3.85, d: 2.4 },
+  merged: { name: 'Merged', role: 'Work is on main', x: 21.4, z: -5.2, color: P3, w: 3.2, d: 3.4 },
   // their own platforms: no belt, because no ticket goes there
-  lab: { name: 'Lab', role: 'Tries new skills', x: 30.2, z: -.6, color: '#2fb5a5', labelZ: -4.9, w: 3, d: 3.6 },
-  control: { name: 'Control room', role: 'Cost, time, quality', x: 30.2, z: 8, color: '#53b8ff', labelZ: 4.85, w: 3, d: 2.4 },
+  lab: { name: 'Lab', role: 'Tries new skills', x: 30.2, z: -.6, color: '#2fb5a5', w: 3, d: 3.6 },
+  control: { name: 'Control room', role: 'Cost, time, quality', x: 30.2, z: 8, color: '#53b8ff', w: 3, d: 2.4 },
 }
 const TWICE = ['apply', 'qa']   // two machines side by side
 const MAIN = [[-14.5, ZA], [XE, ZA], [XE, ZR], [XW, ZR], [XW, ZB], [XM, ZB], [XM, -1.9]]
