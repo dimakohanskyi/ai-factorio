@@ -1,8 +1,7 @@
 // The 3D map of the factory. It shows the boxes that it gets; it knows nothing about the server.
 import * as THREE from 'three'
 import { createCamera } from './camera'
-import { createCrates, createKit, createPoints, SIZE_COLOR } from './models'
-import { buildWorld, LANE_Z, MAIN, PAD, redWay, stationAt, STATIONS } from './world'
+import { createFactory, LANE_Z, STATIONS } from './factory/factory.js'
 import './map.css'
 
 export type Station = 'explorer'|'intake'|'preflight'|'approval'|'propose'|'plan-review'|'apply'|'ci'|'gh-checks'|'qa'|'evidence'|'hub'|'merged'
@@ -11,23 +10,8 @@ export type Box = { id: string; label: string; size: 'quick'|'normal'|'large'; a
   mode: 'work'|'queue'|'need'|'ready'; lane?: 'answer'|'merge'; repair: boolean }
 export type Pick = { box: string } | { station: Station }
 
-const SPEED = 2.8      // belt travel, world units a second
-const QUEUE_GAP = 1.65 // between two boxes in a queue
-const MAX_TRAVEL = 7400 // ms on the belt; with the short glide at the end a box is in its place within 8 s
 const NO_WEBGL = 'The map needs WebGL. Turn on hardware acceleration in the browser, then reload.'
 const MODE_TEXT = { work: 'in work', queue: 'waits in a queue', need: 'needs you', ready: 'ready to start' }
-
-type Item = {
-  box: Box
-  s: number                  // distance along the yellow line
-  red: NonNullable<ReturnType<typeof redWay>> & { d: number } | null
-  due: number                // while it travels: the time when it must arrive; 0 at rest
-  crate: THREE.Group; look: string
-  // set by place() in each frame
-  x: number; y: number; z: number
-  off: THREE.Vector3; last: THREE.Vector3; spot: string   // a short glide when the box changes its place
-  hidden: boolean; more: number; need: boolean; resting: boolean
-}
 
 /**
  * Draws the map into el, which must have a size. onHover gets the pointer position in pixels from the
@@ -93,190 +77,10 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
   sun.shadow.normalBias = .03
   scene.add(sun, new THREE.HemisphereLight('#a9b6c9', '#7a5c3a', 1.15))
 
-  const kit = createKit(scene)
-  const world = buildWorld(scene, kit)
-  const crate = createCrates(kit)
-  const smoke = createPoints(scene, 420, false), lights = createPoints(scene, 160, true)
-  const dark = new THREE.Color('#2b2723'), lite = new THREE.Color('#8a837a'), needColor = new THREE.Color('#ff5a3a'), fire = new THREE.Color('#ffb050')
-
-  /* ---------- boxes ---------- */
-  let items = new Map<string, Item>()   // in the order of the last update
-  let first = true
-  let queuePlace = new Map<string, number>()
-
-  const goal = (it: Item) => {
-    const b = it.box
-    if (b.mode === 'queue' && b.at !== 'merged') return stationAt(b.at) - 2.4 - Math.min(3, queuePlace.get(b.id) ?? 0) * QUEUE_GAP
-    return stationAt(b.at)
-  }
-  const queues = () => {
-    const n: Record<string, number> = {}
-    queuePlace = new Map()
-    for (const { box } of items.values()) if (box.mode === 'queue') queuePlace.set(box.id, (n[box.at] = (n[box.at] ?? -1) + 1))
-  }
-  const snap = () => {
-    for (const it of items.values()) { it.s = goal(it); it.red = null; it.due = 0; it.spot = ''; it.off.set(0, 0, 0) }
-  }
-
-  const update = (boxes: Box[]) => {
-    const next = new Map<string, Item>(), fresh: Item[] = [], moved: Item[] = []
-    for (const box of boxes) {
-      if (next.has(box.id)) continue   // one id is one box
-      let it = items.get(box.id)
-      const look = box.size + box.repair
-      if (!it) {
-        it = {
-          box, s: 0, red: null, due: 0, crate: crate(box.size, box.repair), look,
-          x: 0, y: 0, z: 0, off: new THREE.Vector3(), last: new THREE.Vector3(), spot: '',
-          hidden: true, more: 0, need: false, resting: false,
-        }
-        scene.add(it.crate)
-        fresh.push(it)
-      } else {
-        if (it.look !== look) { scene.remove(it.crate); it.crate = crate(box.size, box.repair); it.look = look; scene.add(it.crate) }
-        if (it.box.at !== box.at) moved.push(it)
-        it.box = box
-      }
-      next.set(box.id, it)
-    }
-    for (const [id, it] of items) if (!next.has(id)) scene.remove(it.crate)
-    items = next
-    queues()
-    const now = performance.now()
-    // a box that appears later starts where the line starts for it: at its station, with no travel
-    for (const it of fresh) it.s = goal(it)
-    for (const it of moved) {
-      it.due = Math.min(it.due || Infinity, now + MAX_TRAVEL)
-      // back to an earlier station of the same row: take the red belt
-      // (the station counts, not the queue place: a queue can end a little behind the box)
-      const way = it.red ? null : redWay(it.s, stationAt(it.box.at))
-      if (way) it.red = { ...way, d: 0 }
-    }
-    if (first || still() || document.hidden) snap()
-    first = false
-  }
-
-  const travel = (dt: number, now: number) => {
-    for (const it of items.values()) {
-      const to = goal(it)
-      if (!it.red && Math.abs(to - it.s) < .01) { it.s = to; it.due = 0; continue }
-      it.due ||= now + MAX_TRAVEL
-      if (now >= it.due || still()) { it.s = to; it.red = null; it.due = 0; continue }
-      // faster when the box is behind, so that it arrives in time
-      const left = it.red ? it.red.line.length - it.red.d + Math.abs(to - it.red.end) : Math.abs(to - it.s)
-      let step = Math.max(SPEED, left / ((it.due - now) / 1000)) * dt
-      if (it.red) {
-        const rest = it.red.line.length - it.red.d
-        if (step < rest) { it.red.d += step; continue }
-        step -= rest
-        it.s = it.red.end
-        it.red = null
-      }
-      it.s += Math.sign(to - it.s) * Math.min(step, Math.abs(to - it.s))
-    }
-  }
-
-  /** Finds the place of each box: on a belt, on a pad, or at a machine. */
-  const place = (dt: number) => {
-    const groups: Record<string, Item[]> = {}
-    for (const it of items.values()) {
-      const b = it.box, to = goal(it)
-      it.resting = !it.red && Math.abs(to - it.s) < .01
-      it.hidden = false
-      it.more = 0
-      it.need = b.mode === 'need' || (it.resting && (b.at === 'hub' || b.at === 'approval'))
-      let spot = 'belt'
-      if (!it.resting) {
-        const p = it.red ? it.red.line.point(it.red.d) : MAIN.point(it.s)
-        it.x = p.x; it.y = .17; it.z = p.z
-        // the inserter lifts the box near the end of the trip
-        if (!it.red && b.at !== 'merged') it.y += .6 * Math.max(0, 1 - Math.abs(to - it.s) / 1.6)
-      } else if (b.at === 'merged') {
-        it.hidden = true   // the box is in the rocket
-      } else {
-        const s = STATIONS[b.at], pad = b.at === 'hub' || b.at === 'approval'
-        const queue = b.mode === 'queue' && !pad
-        const lane = b.at === 'hub' ? (b.lane ?? 'answer') : ''
-        const two = b.at === 'qa' || b.at === 'apply'
-        const cap = pad || queue ? 4 : two ? 2 : 1
-        const g = (groups[b.at + (queue ? 'q' : '') + lane] ||= [])
-        const i = g.push(it) - 1
-        const n = Math.min(i, cap - 1)
-        if (i >= cap) { it.hidden = true; g[cap - 1].more++ }
-        spot = b.at + (queue ? 'q' : '') + lane + n
-        if (queue) {
-          const p = MAIN.point(stationAt(b.at) - 2.4 - n * QUEUE_GAP)
-          it.x = p.x; it.y = .17; it.z = p.z
-        } else if (pad) {
-          it.x = s.x + (lane ? (lane === 'merge' ? 1.9 : -1.9) : 0) + PAD[n][0]; it.y = .3; it.z = s.z + PAD[n][1]
-        } else {
-          it.x = s.x + (two ? (n ? 1.75 : -1.75) : 0); it.y = b.at === 'qa' ? 1.72 : b.at === 'ci' ? 1.7 : 1.42; it.z = s.z + .1
-        }
-      }
-      // glide from the old place to the new one, and do not jump
-      if (it.spot && it.spot !== spot && !it.hidden && !still()) it.off.copy(it.last).sub(it.crate.position.set(it.x, it.y, it.z))
-      it.spot = it.hidden ? '' : spot
-      it.off.multiplyScalar(Math.exp(-dt * 9))
-      it.crate.position.set(it.x + it.off.x, it.y + it.off.y + Math.min(.6, Math.hypot(it.off.x, it.off.z) * .4), it.z + it.off.z)
-      it.last.copy(it.crate.position)
-      it.crate.visible = !it.hidden
-    }
-  }
-
-  /* ---------- what moves ---------- */
-  let time = 0, rocket = -1, launchWaits = false
-  const busy = new Set<string>()
+  scene.background = new THREE.Color('#2b2415')
+  const factory = createFactory()
+  scene.add(factory.group)
   let labOn = false
-  type Puff = { x: number; y: number; z: number; age: number; size: number; steam: boolean }
-  let puffs: Puff[] = []
-  const puff = (x: number, y: number, z: number, size: number, steam = false) => { if (puffs.length < 400) puffs.push({ x, y, z, age: 0, size, steam }) }
-  const rand = (a: number, b: number) => a + Math.random() * (b - a)
-
-  const animate = (dt: number) => {
-    busy.clear()
-    busy.add('always')
-    for (const it of items.values()) {
-      if (it.resting && it.box.mode === 'work') busy.add(it.box.at)
-      if (it.red) busy.add(it.red.driver)
-    }
-    if (labOn) busy.add('lab')
-    const calm = still()
-    world.labGlass.emissiveIntensity = labOn ? .85 + (calm ? 0 : .25 * Math.sin(time * 3)) : 0
-    if (!calm) time += dt
-    for (const p of kit.spin) if (!calm && busy.has(p.driver)) p.obj.rotation[p.axis] += p.speed * dt
-    for (const i of kit.inserters) i.obj.rotation.y = !calm && busy.has(i.driver) ? (Math.max(-1, Math.min(1, Math.sin(time * 2.6 + i.phase) * 1.7)) * .5 + .5) * Math.PI : 0
-    for (const t of world.beltTextures) t.offset.x = -(time * 1.4) % 1
-
-    // the rocket waits until the merged box is at the silo
-    if (launchWaits && ![...items.values()].some(it => it.box.at === 'merged' && !it.resting)) { launchWaits = false; rocket = 0 }
-    if (rocket >= 0 && ((rocket += dt) > 8 || calm)) rocket = -1
-    const up = rocket > 1.5 ? (rocket - 1.5) ** 2 * 1.5 : 0
-    world.ship.visible = up < 45
-    world.ship.position.y = .1 + up
-
-    if (calm) puffs = []
-    else {
-      for (const s of kit.stacks) if (busy.has(s.driver) && Math.random() < dt * 3.6 * s.size) puff(s.x, s.y, s.z, s.size)
-      if (rocket > .6 && up < 30) for (let i = 0; i < 4; i++) puff(world.silo.x + rand(-1.6, 1.6), .6 + up * rand(0, .9), world.silo.z + rand(-1.6, 1.6), rand(1.6, 3), true)
-      for (const p of puffs) { p.age += dt / (p.steam ? 1.6 : 3.2); p.x += dt * .5; p.y += dt * (p.steam ? .2 : .8); p.z -= dt * .1 }
-      puffs = puffs.filter(p => p.age < 1)
-    }
-
-    const inQA = [...items.values()].filter(it => it.resting && !it.hidden && it.box.at === 'qa' && it.box.mode === 'work')
-    kit.labs.forEach((dome, i) => {
-      const it = inQA[i]
-      dome.material.emissive.set(it ? SIZE_COLOR[it.box.size] ?? '#223038' : '#223038')
-      dome.material.emissiveIntensity = it ? .75 + (calm ? 0 : .4 * Math.sin(time * 6 + i * 2)) : .15
-    })
-
-    for (const p of puffs) smoke.add(p.x, p.y, p.z, p.steam ? lite : dark, (.5 + p.age * 2.1) * p.size, .55 * (1 - p.age) * Math.min(1, p.age * 8))
-    kit.glow.forEach((g, i) => { if (busy.has(g.driver)) lights.add(g.x, g.y, g.z, g.color, g.size, g.alpha * (g.flicker && !calm ? .75 + .25 * Math.sin(time * 11 + i * 3) : 1) * .7) })
-    for (const it of items.values()) if (it.need && it.resting && !it.hidden) lights.add(it.x, it.y + .5, it.z, needColor, 3.4, .12 + (calm ? 0 : .08 * Math.sin(time * 5)))
-    if (rocket > .6 && world.ship.visible) lights.add(world.silo.x, world.ship.position.y, world.silo.z, fire, 7, .95)
-    smoke.end()
-    lights.end()
-    smoke.uniforms.k.value = lights.uniforms.k.value = camera.scale * ren.getPixelRatio()
-  }
 
   /* ---------- labels: real buttons, so keyboard and screen reader can use them ---------- */
   type Tag = HTMLButtonElement & { pick?: Pick; boxId?: string; key?: string; seen?: boolean }
@@ -310,7 +114,7 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
 
   const label = () => {
     for (const e of made.values()) e.seen = false
-    const all = [...items.values()]
+    const all = factory.crates()
     for (const [id, s] of Object.entries(STATIONS) as [Station, (typeof STATIONS)[Station]][]) {
       const n = id === 'merged' ? 0 : all.filter(it => it.box.at === id).length
       const text = id === 'lab' && labOn ? `${s.name} · in use` : n ? `${s.name} · ${n}` : s.name
@@ -346,7 +150,7 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
   /* ---------- pointer: tags and models ---------- */
   const hit = (X: number, Y: number): Pick | null => {
     const g = camera.toGround(X, Y)
-    for (const it of items.values()) {
+    for (const it of factory.crates()) {
       const p = it.crate.position
       if (!it.hidden && Math.abs(p.x - g.x) < .75 && Math.abs(p.z - camera.lift(p.y) - .35 - g.z) < .95) return { box: it.box.id }
     }
@@ -389,16 +193,13 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
   observer.observe(root)
   size()
   // when the tab is visible again, the boxes are in their real places at once
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { queues(); snap(); rocket = -1; launchWaits = false } }, { signal })
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) factory.snap() }, { signal })
 
   let last = 0, frameId = 0
   const tick = (t: number) => {
     const dt = Math.min(.05, (t - last) / 1000 || 0)
     last = t
-    queues()
-    travel(dt, performance.now())
-    place(dt)
-    animate(dt)
+    factory.animate(t / 1000, still())
     camera.glide(dt)
     ren.render(scene, camera.cam3)
     label()
@@ -407,21 +208,15 @@ export function createMap(el: HTMLElement, opts: { onPick(p: Pick): void; onHove
   frameId = requestAnimationFrame(tick)
 
   return {
-    update,
-    launch() { if (!still() && !document.hidden) launchWaits = true },
-    setLab(on) { labOn = on },
+    update: boxes => factory.update(boxes),
+    launch() { if (!still() && !document.hidden) factory.launch() },
+    setLab(on) { labOn = on; factory.setLab(on) },
     setActive: on => camera.setActive(on),
     destroy() {
       cancelAnimationFrame(frameId)
       observer.disconnect()
       abort.abort()
-      scene.traverse(o => {
-        const m = o as THREE.Mesh
-        m.geometry?.dispose()
-        for (const mat of [m.material ?? []].flat()) mat.dispose()
-      })
-      for (const m of Object.values(kit.mats)) m.dispose()
-      for (const t of kit.textures) t.dispose()
+      factory.dispose()
       environment.dispose()
       sun.shadow.dispose()
       ren.dispose()
