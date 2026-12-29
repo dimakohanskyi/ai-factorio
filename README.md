@@ -34,7 +34,7 @@ A small fix can skip the plan (`Size: quick`). A large change gets an extra plan
 
 ## The web page
 
-The map shows all your tickets on one page. The Hub holds the work that waits for you. Zoom with the wheel and move with the mouse or `W A S D`.
+The map shows all your tickets on one page. The Hub holds the work that waits for you. Drag to turn it, drag with the right button or use `W A S D` to move, and zoom with the wheel.
 
 The machines, belts and boxes are original 3D models made in Blender. You need Blender only to change a model: edit [model.py](web/src/map/factory/model.py), then run `blender -b -P web/src/map/factory/model.py`.
 

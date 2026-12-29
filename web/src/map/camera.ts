@@ -1,60 +1,47 @@
-// A camera that looks down at a fixed angle: wheel, drag, pinch and keys, as in a game.
+// A camera that looks at the factory from an angle, and turns around it: drag, right drag, wheel, touch and keys.
 import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
-const EL = .93, SIN = Math.sin(EL), COT = 1 / Math.tan(EL)
-// Keys by position on the keyboard, so W A S D works on every layout.
+const FOV = 32, ELEVATION = .84   // of the full view, in radians from the ground
+const VIEW_W = 65, VIEW_H = 32    // the part of the world that "Full view" shows
+const HOME = new THREE.Vector3(7.5, 0, .5)
+// Keys by position on the keyboard, so W A S D works on every layout. [right, forward]
 const MOVE: Record<string, [number, number]> = {
   KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1],
-  KeyA: [1, 0], ArrowLeft: [1, 0], KeyD: [-1, 0], ArrowRight: [-1, 0],
+  KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 }
-const VIEW_W = 55, VIEW_H = 24.3   // the part of the world that "Full view" shows
-const HOME_X = 6.75
 
-export function createCamera(el: HTMLElement, signal: AbortSignal, still: () => boolean) {
-  const cam3 = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 300)
-  const cam = { x: 9, z: -2.4, s: 30 }   // what you see now; s is pixels for one world unit
-  const to = { x: HOME_X, z: -1.55, s: 30 }   // where it goes
-  let W = 1, H = 1, home = true, active = true, far = 0, gap = 0, drag = false
-  const held = new Set<string>(), pointers = new Map<number, [number, number]>()
+export function createCamera(el: HTMLElement, canvas: HTMLElement, signal: AbortSignal, still: () => boolean) {
+  const cam3 = new THREE.PerspectiveCamera(FOV, 1, 1, 600)
+  const controls = new OrbitControls(cam3, canvas)
+  Object.assign(controls, {
+    enableDamping: !still(), dampingFactor: .12, screenSpacePanning: false, zoomToCursor: true,
+    minDistance: 10, maxDistance: 130, maxPolarAngle: 1.3,   // never under the ground, and not flat along it
+  })
+  let W = 1, H = 1, home = true, active = true
+  const held = new Set<string>(), v = new THREE.Vector3(), ray = new THREE.Raycaster()
+  const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
 
-  const clamp = () => {
-    to.s = Math.max(W / 84, H / 42, Math.min(W / VIEW_W, H / VIEW_H) * .8, Math.min(85, to.s))
-    const a = Math.max(0, 43 - W / 2 / to.s), b = Math.max(0, 21.5 - H / 2 / to.s)
-    to.x = Math.max(-a, Math.min(a, to.x))
-    to.z = Math.max(-b, Math.min(b, to.z))
-  }
   const full = () => {
     home = true
-    const s = Math.max(20, Math.min(W / VIEW_W, H / VIEW_H))
-    // a narrow window cuts the right side, where the lab and the control room are, and not the first steps
-    Object.assign(to, { x: Math.min(HOME_X, HOME_X - VIEW_W / 2 + W / 2 / s), z: -1.55, s })
-    clamp()
+    const d = Math.min(130, Math.max(VIEW_W / 2 / (tan * cam3.aspect), VIEW_H / 2 / tan))
+    controls.target.copy(HOME)
+    cam3.position.set(HOME.x, Math.sin(ELEVATION) * d, HOME.z + Math.cos(ELEVATION) * d)
+    controls.update()
   }
-  // the point under the cursor stays under the cursor
-  const zoom = (f: number, X = W / 2, Y = H / 2) => {
+  const zoom = (f: number) => {
     home = false
-    const x = to.x + (X - W / 2) / to.s, z = to.z + (Y - H / 2) / to.s
-    to.s *= f
-    clamp()
-    to.x = x - (X - W / 2) / to.s
-    to.z = z - (Y - H / 2) / to.s
-    clamp()
+    cam3.position.sub(controls.target).multiplyScalar(1 / f).clampLength(controls.minDistance, controls.maxDistance).add(controls.target)
+    controls.update()
   }
-  const pan = (dx: number, dy: number, now = false) => {
-    home = false
-    const x = to.x, z = to.z
-    to.x -= dx / to.s
-    to.z -= dy / to.s
-    clamp()
-    if (now) { cam.x += to.x - x; cam.z += to.z - z }
+  /** The camera and its target stay over the factory. */
+  const keep = () => {
+    const t = controls.target, x = THREE.MathUtils.clamp(t.x, -30, 40), z = THREE.MathUtils.clamp(t.z, -18, 18)
+    cam3.position.x += x - t.x
+    cam3.position.z += z - t.z
+    t.set(x, 0, z)
   }
-  const aim = () => {
-    const w = W / 2 / cam.s, h = H / 2 / cam.s * SIN
-    Object.assign(cam3, { left: -w, right: w, top: h, bottom: -h })
-    cam3.position.set(cam.x, Math.sin(EL) * 120, cam.z + Math.cos(EL) * 120)
-    cam3.lookAt(cam.x, 0, cam.z)
-    cam3.updateProjectionMatrix()
-  }
+  controls.addEventListener('start', () => { home = false })
 
   /* ---------- the zoom buttons ---------- */
   const bar = document.createElement('div')
@@ -67,48 +54,29 @@ export function createCamera(el: HTMLElement, signal: AbortSignal, still: () => 
     b.textContent = text
     b.setAttribute('aria-label', label)
     b.addEventListener('click', act)
-    if (act === full) b.title = 'Wheel: zoom. Drag or W A S D: move. 0: full view.'
+    if (act === full) b.title = 'Drag: turn. Right drag: move. Wheel: zoom. W A S D: move. 0: full view.'
     bar.append(b)
   }
   el.append(bar)
 
-  /* ---------- mouse, touch and keys ---------- */
   const at = (e: MouseEvent): [number, number] => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
+  // the wheel also zooms over a label
   el.addEventListener('wheel', e => {
     e.preventDefault()
-    const d = e.deltaY * (e.deltaMode === 1 ? 16 : 1)
-    zoom(Math.exp(-Math.max(-160, Math.min(160, d)) * (e.ctrlKey ? .01 : .0022)), ...at(e))
+    if (e.target !== canvas) canvas.dispatchEvent(new WheelEvent('wheel', e))
   }, { passive: false, signal })
-  el.addEventListener('pointerdown', e => {
-    if (e.button > 1 || bar.contains(e.target as Node)) return
-    if (!pointers.size) { far = 0; drag = false }
-    pointers.set(e.pointerId, at(e))
-    gap = 0
-  }, { signal })
-  el.addEventListener('pointermove', e => {
-    const p = pointers.get(e.pointerId)
-    if (!p) return
-    const q = at(e), dx = q[0] - p[0], dy = q[1] - p[1]
-    if (!drag) {
-      far += Math.abs(dx) + Math.abs(dy)
-      pointers.set(e.pointerId, q)
-      if (far < 6) return   // a small shake is still a click
-      drag = true
-      el.classList.add('fmap-drag')
-    }
-    if (!el.hasPointerCapture(e.pointerId)) el.setPointerCapture(e.pointerId)
-    pointers.set(e.pointerId, q)
-    if (pointers.size === 2) {
-      const [a, b] = [...pointers.values()], l = Math.hypot(a[0] - b[0], a[1] - b[1])
-      if (gap) zoom(l / gap, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-      gap = l
-      pan(dx / 2, dy / 2, true)
-    } else pan(dx, dy, true)
-  }, { signal })
-  const up = (e: PointerEvent) => { pointers.delete(e.pointerId); gap = 0; if (!pointers.size) el.classList.remove('fmap-drag') }
-  addEventListener('pointerup', up, { signal })
-  addEventListener('pointercancel', up, { signal })
   // a drag never counts as a click
+  let down: [number, number] = [0, 0], drag = false
+  el.addEventListener('pointerdown', e => { down = at(e); drag = false }, { capture: true, signal })
+  el.addEventListener('pointermove', e => {
+    if (!e.buttons || drag) return
+    const q = at(e)
+    if (Math.abs(q[0] - down[0]) + Math.abs(q[1] - down[1]) < 6) return   // a small shake is still a click
+    drag = true
+    el.classList.add('fmap-drag')
+  }, { signal })
+  addEventListener('pointerup', () => el.classList.remove('fmap-drag'), { signal })
+  addEventListener('pointercancel', () => el.classList.remove('fmap-drag'), { signal })
   el.addEventListener('click', e => {
     if (drag && e.detail && !bar.contains(e.target as Node)) { e.stopPropagation(); e.preventDefault() }
     drag = false
@@ -123,30 +91,45 @@ export function createCamera(el: HTMLElement, signal: AbortSignal, still: () => 
   }, { signal })
   addEventListener('keyup', e => held.delete(e.code), { signal })
   addEventListener('blur', () => held.clear(), { signal })
+  signal.addEventListener('abort', () => controls.dispose())
+
+  /** Pixels for one world unit, at the distance of the target. */
+  const scale = () => H / 2 / (cam3.position.distanceTo(controls.target) * tan)
 
   return {
     cam3,
-    get scale() { return cam.s },
+    get scale() { return scale() },
     setActive(on: boolean) { active = on; if (!on) held.clear() },
     resize(w: number, h: number) {
       W = w; H = h
-      if (home) { full(); Object.assign(cam, to) } else clamp()
-      aim()
+      cam3.aspect = w / h
+      cam3.updateProjectionMatrix()
+      if (home) full()
     },
     glide(dt: number) {
-      for (const k of held) pan(MOVE[k][0] * 900 * dt, MOVE[k][1] * 900 * dt)
-      const f = still() ? 1 : 1 - Math.exp(-dt * 14)
-      cam.s = 1 / (1 / cam.s + (1 / to.s - 1 / cam.s) * f)
-      cam.x += (to.x - cam.x) * f
-      cam.z += (to.z - cam.z) * f
-      aim()
+      for (const k of held) {
+        home = false
+        // forward and right as the camera sees them
+        const a = controls.getAzimuthalAngle(), step = 900 * dt / scale(), [r, f] = MOVE[k]
+        const x = (r * Math.cos(a) - f * Math.sin(a)) * step, z = (-r * Math.sin(a) - f * Math.cos(a)) * step
+        controls.target.x += x; controls.target.z += z
+        cam3.position.x += x; cam3.position.z += z
+      }
+      controls.enableDamping = !still()
+      controls.update()
+      keep()
+      cam3.updateMatrixWorld()
     },
-    /** World point to screen pixels inside the map. */
-    toScreen: (x: number, y: number, z: number): [number, number] => [W / 2 + (x - cam.x) * cam.s, H / 2 + (z - cam.z - y * COT) * cam.s],
-    /** Screen pixels to a point on the ground. */
-    toGround: (X: number, Y: number) => ({ x: cam.x + (X - W / 2) / cam.s, z: cam.z + (Y - H / 2) / cam.s }),
-    /** How much a height y moves a thing up the screen, in world units on the ground. */
-    lift: (y: number) => y * COT,
+    /** World point to screen pixels inside the map; far outside the map when it is behind the camera. */
+    toScreen(x: number, y: number, z: number): [number, number] {
+      v.set(x, y, z).project(cam3)
+      return v.z > 1 ? [-1e4, -1e4] : [(v.x + 1) * W / 2, (1 - v.y) * H / 2]
+    },
+    /** The ray from the camera through a screen point. */
+    ray(X: number, Y: number) {
+      ray.setFromCamera(new THREE.Vector2(X / W * 2 - 1, 1 - Y / H * 2), cam3)
+      return ray
+    },
     at,
     get width() { return W },
   }

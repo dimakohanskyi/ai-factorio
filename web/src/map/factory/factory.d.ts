@@ -2,7 +2,7 @@
 import type { Group } from 'three'
 import type { Box, Station } from '..'
 
-export type StationInfo = { name: string; role: string; x: number; z: number; color: string; labelZ: number; w: number; d: number }
+export type StationInfo = { name: string; role: string; x: number; z: number; color: string; w: number; d: number }
 export const STATIONS: Record<Station, StationInfo>
 export const LANE_Z: number
 export type Crate = { box: Box; crate: Group; resting: boolean; hidden: boolean; need: boolean; more: number; spot: string }
