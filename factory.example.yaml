@@ -104,6 +104,8 @@ budget:
 #   repo: infra
 #   file: stage/images.hcl
 #   release: '^Release (.+) (v\S+) to stage'
+# The check runs in the checker: give it the stage servers in mcp:, with read-only accounts. rules: stage-qa: of a repo
+# says how to reach stage and where to find the expected values.
 
 repos:
   dwizard-mock:

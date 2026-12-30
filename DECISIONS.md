@@ -385,3 +385,18 @@ is it on stage. The check itself comes next.
   factory does not know which service a PR changes.
 - **All PRs of a change must be on stage.** Repos that do not deploy there do not count.
 - **Project settings stay in the store** (D59): the file, the title format and the services are in `factory.yaml`.
+
+## D69 · Stage QA: the run
+
+`factory stage run` checks the picked items of the list (D68) on stage, one agent for each.
+- **The question is "does this change really work?"**, not "what could I test in this release?". The agent starts with what QA could not
+  prove before the merge, because stage has the real data. It finds the expected value in another source before it looks at the answer.
+- **A script gates it.** Only an item that stage runs starts. `--anyway` is for a version that cannot be read, never for a clear "no".
+- **Three verdicts.** Works: it leaves the list. Broken: it stays, with a drafted fix ticket that only you start. Can't tell: one question.
+- **It uses the normal runner** (state, budget, logs, answers) in its own folder `changes/stage-<id>`. The finished change is not opened again.
+- **One process for each item,** so a stop or a crash of one leaves the others alone.
+- **Reads need no approval.** Protection comes from read-only accounts, which the store must give to the checker. The rules of the skill
+  (no mutation, no transaction, bounded queries) are only a second line: the factory cannot see what an MCP call does.
+- **The explorer is not asked.** It wrote the ticket, so the person answers (as D55).
+- **A fix ticket** of `T-34` is `T-34-2`, in the same conversation (D48). A draft that you did not start is never overwritten.
+- **Not yet:** the TUI section, the web page, automatic start, checks that run again at each release.

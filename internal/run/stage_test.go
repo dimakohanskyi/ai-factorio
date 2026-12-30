@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"ai-factorio/internal/config"
+	"ai-factorio/internal/sandbox"
 	"ai-factorio/internal/stage"
 )
 
@@ -219,5 +220,161 @@ func TestStageAfterMerge(t *testing.T) {
 	must(t, err)
 	if len(l.Items) != 1 || l.Items[0].ID != "c" || l.Items[0].PRs["svc"] != 7 {
 		t.Fatalf("got %+v", l.Items)
+	}
+}
+
+// runRig is stageRig with the real pipeline, v1 on stage, and PRs 7 and 8 in the list. verdicts scripts the agent;
+// a "changes" verdict also leaves a fix draft, as the skill does.
+func runRig(t *testing.T, verdicts string) *rig {
+	t.Helper()
+	t.Setenv("AI_FACTORIO_FAKE_VERDICTS", verdicts)
+	g, _, infra := stageRig(t)
+	p, err := config.LoadPipeline("../../pipeline.yaml")
+	must(t, err)
+	g.r.Full = p
+	pin(infra, "Release api v1 to stage", "api", "aaa")
+	g.r.H.Run = func(ctx context.Context, s sandbox.Step) (sandbox.Outcome, error) {
+		if s.Sandbox != "checker" || !strings.Contains(s.Prompt, "/skills/stage-qa/SKILL.md") {
+			t.Errorf("sandbox %s, prompt %q", s.Sandbox, s.Prompt)
+		}
+		g.prompts = append(g.prompts, s.Prompt)
+		out, err := sandbox.FakeRun(ctx, s)
+		if strings.Contains(verdicts, "changes") {
+			dir := filepath.Dir(filepath.Dir(s.LogPath))
+			must(t, os.WriteFile(filepath.Join(dir, "fix-ticket.md"), []byte("Id: T-1\nTitle: Fix it\nRepos: svc\n\nWrong.\n"), 0o644))
+		}
+		return out, err
+	}
+	must(t, g.r.StageAdd(context.Background(), "o/svc#7"))
+	must(t, g.r.StageAdd(context.Background(), "o/svc#8"))
+	return g
+}
+
+func (g *rig) stageRun(t *testing.T, id, answer string) StageView {
+	t.Helper()
+	ctx := context.Background()
+	_, ready, err := g.r.StagePrepare(ctx, []string{id}, false)
+	must(t, err)
+	if len(ready) != 1 {
+		t.Fatalf("%s did not start", id)
+	}
+	must(t, g.r.StageGo(ctx, id, answer))
+	return g.view(t, id)
+}
+
+func (g *rig) view(t *testing.T, id string) StageView {
+	t.Helper()
+	items, err := StageItems(g.store)
+	must(t, err)
+	for _, it := range items {
+		if it.ID == id {
+			return it
+		}
+	}
+	t.Fatalf("%s is not in the list", id)
+	return StageView{}
+}
+
+func TestStageRunWorks(t *testing.T) {
+	g := runRig(t, "")
+	var note Note
+	g.r.H.Notify = func(n Note) { note = n }
+	if v := g.view(t, "svc-7"); v.Phase != StageToCheck {
+		t.Fatalf("before: %+v", v)
+	}
+	// a batch: the one that is not on stage stays, with its reason
+	items, ready, err := g.r.StagePrepare(context.Background(), []string{"svc-7", "svc-8"}, true)
+	must(t, err)
+	if len(items) != 2 || len(ready) != 1 || ready[0] != "svc-7" {
+		t.Fatalf("ready %v", ready)
+	}
+	must(t, g.r.StageGo(context.Background(), "svc-7", ""))
+	if v := g.view(t, "svc-7"); v.Phase != StageWorks || v.State.Cursor != 1 {
+		t.Fatalf("after: %+v", v)
+	}
+	if !strings.Contains(note.Text, "on stage: works") {
+		t.Errorf("message %q", note.Text)
+	}
+	b, err := os.ReadFile(filepath.Join(g.store, "changes", "stage-svc-7", "ticket.md"))
+	must(t, err)
+	for _, want := range []string{"Size: stage\n", "PR: o/svc#7\n", "Stage: svc#7 is on stage (api v1)\n"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("ticket has no %q:\n%s", want, b)
+		}
+	}
+	if s, _ := g.r.StageText(); strings.Contains(s, "svc-7") || !strings.Contains(s, "stage runs api v1") {
+		t.Errorf("list:\n%s", s)
+	}
+	if v := g.view(t, "svc-8"); v.Phase != StageToCheck || v.State != nil {
+		t.Errorf("svc-8: %+v", v)
+	}
+}
+
+func TestStageRunBroken(t *testing.T) {
+	g := runRig(t, "stage-qa=changes,stage-qa=changes,stage-qa=changes")
+	v := g.stageRun(t, "svc-7", "")
+	if v.Phase != StageBroken || v.Detail == "" || v.Fix != "T-2" {
+		t.Fatalf("got %+v", v)
+	}
+	path := filepath.Join(g.store, "tickets", "T-2.md")
+	b, err := os.ReadFile(path)
+	must(t, err)
+	if string(b) != "Id: T-2\nTitle: Fix it\nRepos: svc\n\nWrong.\n" {
+		t.Errorf("ticket %q", b)
+	}
+	// you edited the draft: another broken check must not touch it or make a second one
+	must(t, os.WriteFile(path, []byte("mine"), 0o644))
+	v = g.stageRun(t, "svc-7", "")
+	if b, _ := os.ReadFile(path); string(b) != "mine" || v.Fix != "T-2" || v.State.Runs["stage-qa"] != 2 {
+		t.Errorf("draft %q, item %+v", b, v)
+	}
+	// the fix was started, and stage is still broken: that is a new ticket
+	dir := filepath.Join(g.store, "changes", "fix")
+	must(t, os.MkdirAll(dir, 0o755))
+	must(t, writeState(dir, newState("fix", "T-2", []string{"svc"})))
+	if v = g.stageRun(t, "svc-7", ""); v.Fix != "T-3" {
+		t.Errorf("fix %s, want T-3", v.Fix)
+	}
+}
+
+func TestStageRunCantTell(t *testing.T) {
+	g := runRig(t, "stage-qa=needs-human")
+	v := g.stageRun(t, "svc-7", "")
+	if v.Phase != StageCantTell || v.Detail == "" {
+		t.Fatalf("got %+v", v)
+	}
+	if len(g.prompts) != 1 {
+		t.Fatalf("%d agent runs: the explorer must not be asked", len(g.prompts))
+	}
+	v = g.stageRun(t, "svc-7", "use block 100")
+	if v.Phase != StageWorks || !strings.Contains(g.prompts[1], "use block 100") {
+		t.Fatalf("after the answer: %+v", v)
+	}
+	b, err := os.ReadFile(filepath.Join(g.store, "changes", "stage-svc-7", "answers.md"))
+	must(t, err)
+	if !strings.Contains(string(b), "use block 100") {
+		t.Errorf("answers.md: %s", b)
+	}
+}
+
+// The ticket of a factory change gives the fix its Id, so its explorer conversation can answer for it.
+func TestStageFixOfChange(t *testing.T) {
+	g := runRig(t, "stage-qa=changes")
+	dir := filepath.Join(g.store, "changes", "c")
+	must(t, os.MkdirAll(dir, 0o755))
+	st := newState("c", "T-1", []string{"svc"})
+	st.PR["svc"], st.Status = 7, "done"
+	must(t, writeState(dir, st))
+	must(t, g.r.StageSkip([]string{"svc-7"}))
+	must(t, g.r.StageAdd(context.Background(), "o/svc#7"))
+	if v := g.stageRun(t, "c", ""); v.Fix != "T-1-2" {
+		t.Errorf("fix %q, want T-1-2", v.Fix)
+	}
+	if s := g.state(t); s.Status != "done" || s.Runs["stage-qa"] != 0 {
+		t.Errorf("the finished change was touched: %+v", s)
+	}
+	b, _ := os.ReadFile(filepath.Join(g.store, "changes", "stage-c", "ticket.md"))
+	if !strings.Contains(string(b), "Change: /store/changes/c\n") {
+		t.Errorf("ticket: %s", b)
 	}
 }

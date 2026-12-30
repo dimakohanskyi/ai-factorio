@@ -66,7 +66,7 @@ func (r *Runner) watch(ctx context.Context, change, me string) error {
 	}
 	st := r.st
 	// a review is of someone else's PR: its comments are mostly not questions for you
-	if st.Status == "done" || st.Size == config.Review {
+	if st.Status == "done" || st.Size == config.Review || st.Size == config.StageQA {
 		return nil
 	}
 	busy := running(st)

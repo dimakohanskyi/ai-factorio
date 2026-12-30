@@ -142,7 +142,7 @@ changes/<change>/
                        A check that is in neither fails its cmd step with exit 2 and a message.
   ticket.md            copy of tickets/<id>.md at start. Its `Size: quick|large|review` line (default normal) picks the flow (D38, D45, D46); state.json `size` keeps it.
                        A review ticket has one `PR: owner/repo#n` (or PR URL) or `Range: owner/repo base..head` line per repo; they set the repos and PRs, and state.json `sha` keeps the reviewed heads, `base` the start of a range (its `pr` is 0).
-                       Steps without `sizes:` run in every flow except review.
+                       Steps without `sizes:` run in every flow except review and stage. `stage` is not a size for tickets (D69).
   answers.md           written by the runner (D43): every agreed answer, one entry each, with source `human` or `explorer`.
                        Skills read it; it has priority over guesses.
   consult/<k>.json     written by the explorer session when the runner resumes it with a question (D43). One of:
@@ -169,8 +169,9 @@ changes/<change>/
 Change name: kebab-case, unique in the store.
 
 `<store>/stage.json` is the Stage QA list (D68), written under a lock on `stage.lock`:
-`{"items": [{id, change, ticket, title, author, prs: {repo: n}, status: open|skipped, added, check: {state, text, at}}]}`.
-`id` is the change name, or `<repo>-<n>` for a PR added by link. `check.state`: `on-stage`, `not-merged`, `unreleased`, `other` (stage runs another version), `unknown`.
+`{"items": [{id, change, ticket, title, author, prs: {repo: n}, status: open|skipped, added, check: {state, text, at}, fix}]}`.
+`id` is the change name, or `<repo>-<n>` for a PR added by link. `check.state`: `on-stage`, `not-merged`, `unreleased`, `other` (stage runs another version), `unknown`. `fix` is the drafted ticket.
+A run of an item (D69) is the folder `changes/stage-<id>/` with `size: stage` in state.json: `ticket.md` (written by the runner: `Change:`, `PR:` and `Stage:` lines), `answers.md`, `reviews/stage-qa.md`, `fix-ticket.md` (a draft of the agent; the runner copies it to `tickets/`), results, logs and events as usual. The state has no `pr`, because the PRs are merged. TUI board, web page and `factory status` leave these folders out. What an item shows (`to-check`, `running`, `broken`, `cant-tell`, `works`) comes from its last run and is not stored.
 
 ## 5. Result file and done checks
 
@@ -351,6 +352,7 @@ factory ignore <change> --items id,..                       close PR items
 factory stage                                               the Stage QA list (D68)
 factory stage check <id>..                                  is it on stage now? Fetches the repos, saves the answer
 factory stage add <PR link>..                               add a PR; the PR of a change adds that change
+factory stage run <id>.. [--anyway] [--answer ..]           check on stage: the items that stage runs start, one process each (`stage go <id>`); --anyway also takes `unknown`
 factory stage skip <id>..                                   take items out of the list
 factory ctx <change> [<repo>]                               print ctx JSON
 factory try <skill> --change <c> [--repo r]                 run one agent step alone (skill testing)

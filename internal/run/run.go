@@ -219,6 +219,9 @@ func (r *Runner) Start(ctx context.Context, ticketID, change string, repos []str
 	if size != "" && !slices.Contains(config.Sizes, size) {
 		return fmt.Errorf("Size: %q in the ticket, want one of %s", size, strings.Join(config.Sizes, ", "))
 	}
+	if size == config.StageQA {
+		return errors.New("Size: stage is not for tickets: use `factory stage run`")
+	}
 	var rv *review
 	if size == config.Review {
 		if len(r.Full.For(size).Units) == 0 {
@@ -614,10 +617,17 @@ func (r *Runner) loop(ctx context.Context) error {
 		if r.st.Cursor >= len(r.P.Units) {
 			r.st.Status, r.st.PID = "done", 0
 			r.event("", "", 0, "done", "")
-			r.H.Notify(Note{"✅", r.st.Change, "done"})
-			fmt.Println("done")
+			icon, text := "✅", r.doneText()
+			if strings.HasPrefix(text, "on stage: broken") {
+				icon = "❌"
+			}
+			r.H.Notify(Note{icon, r.st.Change, text})
+			fmt.Println(text)
 			if err := r.save(); err != nil {
 				return err
+			}
+			if r.st.Size == config.StageQA { // it used no docker, and it is in the list already
+				return nil
 			}
 			r.toStage(ctx)
 			r.prune(ctx)
@@ -657,7 +667,7 @@ func (r *Runner) loop(ctx context.Context) error {
 			}
 		case "halt", "escalate":
 			// a review stops for the human: the explorer must not decide what a teammate's PR should do
-			if overBudget || r.st.Size == config.Review || r.asksHuman(outs) || strings.Contains(why, "over max_rounds") || r.st.Consults >= maxConsults {
+			if overBudget || r.st.Size == config.Review || r.st.Size == config.StageQA || r.asksHuman(outs) || strings.Contains(why, "over max_rounds") || r.st.Consults >= maxConsults {
 				return r.wait(act.Do, why)
 			}
 			answer, ask, ok := r.consult(ctx, unit, outs)

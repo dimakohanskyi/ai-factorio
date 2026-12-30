@@ -49,10 +49,11 @@ steps:
 `
 
 type rig struct {
-	r     *Runner
-	store string
-	cmds  []string
-	fail  string // first cmd containing this exits 1
+	prompts []string // of the agent runs, where a test records them
+	r       *Runner
+	store   string
+	cmds    []string
+	fail    string // first cmd containing this exits 1
 }
 
 func newRig(t *testing.T, ticketRepos string) *rig {

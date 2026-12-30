@@ -45,6 +45,7 @@ const usage = `usage:
   factory stage                    merged work that waits for a check on stage
   factory stage check <id>..       is it on stage now?
   factory stage add <PR link>      add a PR, for example of a teammate
+  factory stage run <id>.. [--anyway] [--answer ..]   check it on stage; --anyway when the version cannot be read
   factory stage skip <id>..        take it out of the list
   factory ctx <change> [<repo>]
   factory try <skill> --change <c> [--repo r]
@@ -81,6 +82,7 @@ func run1(args []string) error {
 	note := fs.String("note", "", "note for the next agent step")
 	from := fs.String("from", "", "restart at this step")
 	answer := fs.String("answer", "", "answer for the next agent step")
+	anyway := fs.Bool("anyway", false, "stage run: also items whose stage version cannot be read")
 	why := fs.String("why", "", "why you accept a failing step as pass")
 	items := fs.String("items", "", "fix, reply, ignore: ids of PR items")
 	text := fs.String("text", "", "reply: the text to post")
@@ -191,6 +193,20 @@ func run1(args []string) error {
 	if *items != "" {
 		ids = strings.Split(*items, ",")
 	}
+	self := func() ([]string, error) { // this program with the same store and settings
+		exe, err := os.Executable()
+		if err != nil {
+			return nil, err
+		}
+		cli := []string{exe, "--store", f.Dir, "--pipeline", *pipeline}
+		if f.ModeName != "" {
+			cli = append(cli, "--mode", f.ModeName)
+		}
+		if *fake {
+			cli = append(cli, "--fake-agent")
+		}
+		return cli, nil
+	}
 	switch cmd {
 	case "inbox":
 		err := r.Watch(ctx, arg(0))
@@ -216,6 +232,16 @@ func run1(args []string) error {
 		}
 		return r.Ignore(arg(0), ids)
 	case "stage":
+		if arg(0) == "run" && arg(1) != "" {
+			cli, err := self()
+			if err != nil {
+				return err
+			}
+			return stageRun(ctx, r, cli, pos[1:], *anyway, *answer)
+		}
+		if arg(0) == "go" && arg(1) != "" { // one item of `stage run`, which checked it
+			return r.StageGo(ctx, arg(1), *answer)
+		}
 		return stageCmd(ctx, r, pos)
 	case "start":
 		if err := need("ticket-id"); err != nil {
@@ -286,16 +312,9 @@ func run1(args []string) error {
 	case "prune":
 		return sandbox.Prune(ctx, os.Stdout)
 	case "tui", "web":
-		exe, err := os.Executable()
+		cli, err := self()
 		if err != nil {
 			return err
-		}
-		cli := []string{exe, "--store", f.Dir, "--pipeline", *pipeline}
-		if f.ModeName != "" {
-			cli = append(cli, "--mode", f.ModeName)
-		}
-		if *fake {
-			cli = append(cli, "--fake-agent")
 		}
 		if cmd == "web" {
 			return web.Run(f, p, cli, labDir(f.Dir), web.Options{Addr: *addr, Host: *host, Terminal: *terminal})
@@ -303,6 +322,50 @@ func run1(args []string) error {
 		return tui.Run(f, p, cli)
 	}
 	return fmt.Errorf("unknown command %q\n%s", cmd, usage)
+}
+
+// stageRun checks the picked items, then runs each one that is on stage in its own process: `factory stop` of one
+// and a crash of one leave the others alone.
+func stageRun(ctx context.Context, r *run.Runner, cli, ids []string, anyway bool, answer string) error {
+	if answer != "" && len(ids) != 1 {
+		return errors.New("stage run: --answer is for one item")
+	}
+	items, ready, err := r.StagePrepare(ctx, ids, anyway)
+	if err != nil {
+		return err
+	}
+	for _, it := range items {
+		fmt.Printf("%s: %s\n", it.ID, it.Check.Text)
+	}
+	fmt.Printf("%d started, %d not started\n", len(ready), len(items)-len(ready))
+	if len(ready) > 1 && !slices.Contains(cli, "--fake-agent") {
+		// make the sandbox once, before several processes want it
+		if code, err := r.H.Exec(ctx, "checker", "", "true", filepath.Join(r.F.Dir, "logs", "stage.log")); err != nil || code != 0 {
+			return fmt.Errorf("checker sandbox: exit %d %v", code, err)
+		}
+	}
+	errs := make([]error, len(ready))
+	var wg sync.WaitGroup
+	for i, id := range ready {
+		args := append([]string{"stage", "go", id}, cli[1:]...)
+		if answer != "" {
+			args = append(args, "--answer", answer)
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			c := exec.CommandContext(ctx, cli[0], args...)
+			c.Cancel = func() error { return c.Process.Signal(os.Interrupt) } // it saves its state and stops its agent
+			c.WaitDelay = 30 * time.Second
+			out, err := c.CombinedOutput()
+			fmt.Printf("\n%s\n%s", id, out)
+			if err != nil {
+				errs[i] = fmt.Errorf("%s: %w", id, err)
+			}
+		}()
+	}
+	wg.Wait()
+	return errors.Join(errs...)
 }
 
 func stageCmd(ctx context.Context, r *run.Runner, pos []string) error {

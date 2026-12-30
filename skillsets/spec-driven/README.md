@@ -24,6 +24,7 @@ The pipeline step id is what `pipeline.yaml` names; it is also the `<step>` in `
 | `quick` | `apply` (quick flow) | Small work: writes brief.md, implements it, opens the PR. |
 | `review` | `qa` | Proves the PR works: runs it and its tests against the scenarios, and reviews the diff. |
 | `pr-intake` | `pr-intake` (review flow) | For a PR that exists: writes the intent and dependencies to `intake.md`, and `checks.yaml`. |
+| `stage-qa` | `stage-qa` (stage flow) | Proves on stage that merged work really works. Reads only. Drafts a fix ticket when it is broken. |
 | `update-change` | none (run by hand with `factory try`) | Revises the planning artifacts and keeps them coherent. Never edits code. |
 | `learn` | none (later, D21) | Learning review of one finished change. |
 | `retro` | none (later, D21) | Reviews finished PRs and proposes rule improvements. |
