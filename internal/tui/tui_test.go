@@ -136,12 +136,12 @@ func TestBoardGolden(t *testing.T) {
 	m.w, m.h = 120, 34
 	m.key("down") // the running change
 	golden(t, "board-running.golden", m.View())
-	m.key("3")
+	m.key("5")
 	golden(t, "costs.golden", m.View())
-	m.key("2")
+	m.key("4")
 	golden(t, "docs.golden", m.View())
 
-	m.key("4") // archive: only the done change, selected
+	m.key("6") // archive: only the done change, selected
 	if c := m.curChange(); c == nil || c.st.Change != "version" {
 		t.Fatalf("archive must select the done change, got %+v", c)
 	}
@@ -154,7 +154,7 @@ func TestBoardGolden(t *testing.T) {
 	if m.screen != 2 {
 		t.Fatal("enter in the archive opens its docs")
 	}
-	m.key("1") // back on the board: an active change, never the done one
+	m.key("2") // back on the board: an active change, never the done one
 	if m.sel >= m.active() {
 		t.Fatal("board selected a done change")
 	}
@@ -163,7 +163,7 @@ func TestBoardGolden(t *testing.T) {
 // Home opens first: what needs you, the menu; enter opens the change on the board, the menu its screen.
 func TestHome(t *testing.T) {
 	m := rig(t)
-	m.key("0")
+	m.key("1")
 	m.focus() // Run does it at start: the first change's failing step, so v works
 	m.w, m.h = 120, 34
 	got := m.View()
@@ -207,8 +207,9 @@ func TestHome(t *testing.T) {
 	if m.screen != 1 || m.curChange().st.Change != "tags" {
 		t.Fatalf("enter opens the change on the board: screen %d", m.screen)
 	}
-	m.key("0")
+	m.key("1")
 	m.key("tab")
+	m.key("down")
 	m.key("down")
 	m.key("down")
 	m.key("enter")
@@ -563,15 +564,40 @@ func TestSetMode(t *testing.T) {
 func TestStatsScreen(t *testing.T) {
 	t.Setenv("AI_FACTORIO_HOME", t.TempDir())
 	m := &model{f: &config.Factory{}, w: 120, h: 30, cache: map[string]logInfo{}}
-	m.key("5")
+	m.key("7")
 	if v := strings.Join(m.statsView(120, 20), "\n"); !strings.Contains(v, "no runs yet") {
 		t.Fatalf("empty:\n%s", v)
 	}
 	if err := stats.Add(config.StatsFile(), stats.Row{Project: "demo", Step: "apply", Round: 1, Model: "mod-x", Credits: 3}); err != nil {
 		t.Fatal(err)
 	}
-	m.key("5")
+	m.key("7")
 	if v := strings.Join(m.statsView(120, 20), "\n"); !strings.Contains(v, "mod-x") || !strings.Contains(v, "demo") {
 		t.Fatalf("stats:\n%s", v)
+	}
+}
+
+// The number on a tab is its key, and the menu of Home uses the same keys.
+func TestTabKeys(t *testing.T) {
+	m := rig(t)
+	m.w, m.h = 130, 34
+	for i, tab := range tabs {
+		k := fmt.Sprint(i + 1)
+		m.key(k)
+		if m.screen != tab.screen || tabKey(tab.screen) != k {
+			t.Errorf("key %s opens screen %d, want %s", k, m.screen, tab.name)
+		}
+		if !strings.Contains(m.View(), k+" "+tab.name) {
+			t.Errorf("the tab %s does not show its key %s", tab.name, k)
+		}
+		for _, it := range menuItems {
+			if it.label == tab.name && it.key != k {
+				t.Errorf("menu: %s has the key %s, want %s", it.label, it.key, k)
+			}
+		}
+	}
+	m.key("1")
+	if m.key("0"); m.screen != 0 {
+		t.Error("0 is not a tab")
 	}
 }

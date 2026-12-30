@@ -1,4 +1,4 @@
- ai-factorio    Home   Board   Docs   Costs   Archive   Stats               ▲ 1  ⠋ 1  ✓ 1 
+ 1 Home  2 Board  3 Stage QA  4 Docs  5 Costs  6 Archive  7 Stats           ▲ 1  ⠋ 1  ✓ 1 
 ──────────────────────────────────────────────────────────────────────────────────────────
                                                        │                                  
   1 change needs you.  1 running · 1 done today        │                                  
@@ -6,22 +6,22 @@
   NEEDS YOU ──────────────────────────────────────── 1 │  MENU ────────────────────────── 
  ▌ ⚠ delete-a-note     T-1 · mock                   2h │   ▸ New ticket                   
  ▌   qa not-verified                         ✓ ✓ ✓ ⚠ ○ │     Explore a repo               
-                                                       │     Docs                         
-  RUNNING ────────────────────────────────────────── 1 │     Costs                        
-   ⠋ tags              T-2 · mock, mock-client      2m │     Archive                      
-     apply · round 2                         ✓ ⠋ ○ ○ ○ │     Stats                        
+                                                       │     Stage QA                     
+  RUNNING ────────────────────────────────────────── 1 │     Docs                         
+   ⠋ tags              T-2 · mock, mock-client      2m │     Costs                        
+     apply · round 2                         ✓ ⠋ ○ ○ ○ │     Archive                      
+                                                       │     Stats                        
+  DONE TODAY ─────────────────────────────────────── 1 │                                  
+   ✓ version           T-3 · PR #1 merged    $1.60  4h │  TODAY ───────────────────────── 
+                                                       │   spend    $0.04   ━━━━━━━ $30   
+  TO DO ──────────────────────────────────────────── 1 │   credits  2.5     ━━━━━━━ 300   
+   ○ T-9                                               │   disk     120 GB free           
                                                        │                                  
-  DONE TODAY ─────────────────────────────────────── 1 │  TODAY ───────────────────────── 
-   ✓ version           T-3 · PR #1 merged    $1.60  4h │   spend    $0.04   ━━━━━━━ $30   
-                                                       │   credits  2.5     ━━━━━━━ 300   
-  TO DO ──────────────────────────────────────────── 1 │   disk     120 GB free           
-   ○ T-9                                               │                                  
-                                                       │  SANDBOXES ───────────────────── 
-  ACTIVITY ─────────────────────────────────────────── │   ○ thinker   unknown            
-   2m    tags             apply--dwizard-mock r2 starte│   ● builder   working · tags     
-   2h    delete-a-note    escalate qa--dwizard-mock not│   ○ checker   unknown            
-   2h    delete-a-note    qa--dwizard-mock r1: not-veri│   ○ lab       unknown            
-                                                       │                                  
+  ACTIVITY ─────────────────────────────────────────── │  SANDBOXES ───────────────────── 
+   2m    tags             apply--dwizard-mock r2 starte│   ○ thinker   unknown            
+   2h    delete-a-note    escalate qa--dwizard-mock not│   ● builder   working · tags     
+   2h    delete-a-note    qa--dwizard-mock r1: not-veri│   ○ checker   unknown            
+                                                       │   ○ lab       unknown            
                                                        │                                  
                                                        │                                  
                                                        │                                  

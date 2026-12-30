@@ -1,0 +1,34 @@
+ ai-factorio    1 Home   2 Board   3 Stage QA   4 Docs   5 Costs   6 Archive   7 Stats                    ▲ 1  ⠋ 1  ✓ 1 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                                            │                                                                           
+  NEEDS YOU ───────────────────────────── 2 │  Add GET /version                                                         
+   [ ] Count archived notes                 │  dwizard-mock #1                                                          
+       ? can't tell · 20m                   │                                                                           
+ ▌ [ ] Add GET /version                     │┌ BROKEN ───────────────────────────────────────────────────────────────┐  
+ ▌     ✗ broken · 30m                       ││ /version returns "dev" on stage                                       │  
+                                            ││ Fix ticket: T-9 (drafted, not started)                                │  
+  TO CHECK ────────────────────────────── 2 ││ dwizard-mock#1 is on stage (mock v0.2.0)                              │  
+   [ ] Faster list query                    ││ checked 1h ago                                                        │  
+       ○ merged, no release has it          │└───────────────────────────────────────────────────────────────────────┘  
+   [ ] Filter notes by tag                  │                                                                           
+       ○ not checked yet                    │  CHECKS ON STAGE ────────────────────────────────────────────────────── 2 
+                                            │  ✗ /version is the released version                                       
+  WORKS · TODAY ───────────────────────── 1 │    expected v0.2.0 · on stage dev                                         
+   [ ] Sort notes by date                   │  ✓ /health still works                                                    
+       ✓ works · 10m                        │                                                                           
+                                            │  NOT PROVEN BEFORE MERGE ────────────────────────────────────────────── 1 
+                                            │  · Version of a released image                                            
+                                            │                                                                           
+                                            │                                                                           
+                                            │                                                                           
+                                            │                                                                           
+                                            │                                                                           
+                                            │                                                                           
+                                            │                                                                           
+                                            │                                                                           
+                                            │                                                                           
+                                            │                                                                           
+                                            │                                                                           
+                                            │                                                                           
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ⏎ run again   f start fix   space pick   s skip   o PR   l log   + add PR   ? more   sbx ? · 120 GB free · $0.04 today 
