@@ -1,4 +1,4 @@
- ai-factorio    Home   Board   Stage QA   Docs   Costs   Archive   Stats        ▲ 1 needs you    ⠋ 1 running   ✓ 1 done 
+ ai-factorio    1 Home   2 Board   3 Stage QA   4 Docs   5 Costs   6 Archive   7 Stats                    ▲ 1  ⠋ 1  ✓ 1 
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                                                                         │                                               
   1 change needs you.  1 running · 1 done today                         │                                               
@@ -6,11 +6,11 @@
   TICKETS ───────────────────────────────────────────────────────────── │  MENU ─────────────────────────────────────── 
    TO DO 1          RUNNING 1        NEEDS YOU 1      DONE 1            │   ▸ New ticket                                
    ─────────────    ─────────────    ─────────────    ─────────────     │     Explore a repo                            
-   T-9              T-2            ▌ T-1              T-3               │     Docs                                      
-   (no title)       tags           ▌ delete-a-note    version           │     Costs                                     
-                    mock, mock-cli ▌ mock             mock              │     Archive                                   
-   ○ not started    ⠋ apply · r2   ▌ ⚠ qa not-verif   ✓ PR #1 merged    │     Stats                                     
-                    2m             ▌ 2h               $1.60 · 4h        │     Stage QA                                  
+   T-9              T-2            ▌ T-1              T-3               │     Stage QA                                  
+   (no title)       tags           ▌ delete-a-note    version           │     Docs                                      
+                    mock, mock-cli ▌ mock             mock              │     Costs                                     
+   ○ not started    ⠋ apply · r2   ▌ ⚠ qa not-verif   ✓ PR #1 merged    │     Archive                                   
+                    2m             ▌ 2h               $1.60 · 4h        │     Stats                                     
                                                                         │                                               
                                                                         │  TODAY ────────────────────────────────────── 
   ACTIVITY ──────────────────────────────────────────────────────────── │   spend    $0.04   ━━━━━━━━━━━━━━ $30         

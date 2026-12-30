@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -88,12 +89,28 @@ type modal struct {
 	from string
 }
 
+// tabs, left to right. The key of a tab is its place, from 1, so the number on the screen is the key.
+var tabs = []struct {
+	name   string
+	screen int
+}{{"Home", 0}, {"Board", 1}, {"Stage QA", stageScreen}, {"Docs", 2}, {"Costs", 3}, {"Archive", 4}, {"Stats", 5}}
+
+// tabKey is the key that opens a screen.
+func tabKey(screen int) string {
+	for i, t := range tabs {
+		if t.screen == screen {
+			return strconv.Itoa(i + 1)
+		}
+	}
+	return ""
+}
+
 type model struct {
 	f      *config.Factory
 	p      *config.Pipeline
 	cli    []string
 	w, h   int
-	screen int // 0 home, 1 board, 2 docs, 3 costs, 4 archive, 5 stats, 6 stage QA
+	screen int // the screen of a tab, see tabs; not the number of its key
 
 	changes []change
 	sel     int // selected change
@@ -660,9 +677,9 @@ func (m *model) key(k string) tea.Cmd {
 	case "?":
 		m.help = true
 		return nil
-	case "0", "1", "2", "3", "4", "5", "6":
+	case "1", "2", "3", "4", "5", "6", "7":
 		was := m.screen
-		m.screen = int(k[0] - '0')
+		m.screen = tabs[k[0]-'1'].screen
 		if (m.screen == 1 || m.screen == 3) && m.sel >= m.active() || m.screen == 4 && was != 4 ||
 			m.screen == 0 && m.sel >= m.active()+len(m.shown(3)) {
 			m.sel = m.active() // board: first active change; archive: first done one
@@ -782,7 +799,7 @@ func (m *model) key(k string) tea.Cmd {
 		m.pane = (m.pane + 1) % 4
 	case "enter":
 		if m.pane == 2 { // the docs pane: the Docs screen
-			return m.key("2")
+			return m.key(tabKey(2))
 		}
 		if m.pane == 1 {
 			return m.openEvents(c)

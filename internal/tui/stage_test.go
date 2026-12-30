@@ -51,7 +51,7 @@ func stageRig(t *testing.T) *model {
 	m.p, m.cli = p, []string{"factory"}
 	m.reload()
 	m.w, m.h = 120, 34
-	m.press("6")
+	m.press("3")
 	return m
 }
 
@@ -134,7 +134,7 @@ func TestStageKeys(t *testing.T) {
 func TestStageEmpty(t *testing.T) {
 	m := rig(t)
 	m.w, m.h = 100, 30
-	m.press("6", " ", "enter", "s", "f", "A", "x", "o", "l", "tab", "up", "down")
+	m.press("3", " ", "enter", "s", "f", "A", "x", "o", "l", "tab", "up", "down")
 	if v := m.View(); m.screen != stageScreen || !strings.Contains(v, "no stage: settings") {
 		t.Errorf("empty:\n%s", v)
 	}

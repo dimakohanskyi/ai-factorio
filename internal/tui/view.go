@@ -531,22 +531,20 @@ func (m *model) header(w int) string {
 		}
 		return fg(col, s)
 	}
-	var tabs []string
-	names := []string{"Home", "Board", "Docs", "Costs", "Archive", "Stats", "Stage QA"}
-	for _, i := range []int{0, 1, stageScreen, 2, 3, 4, 5} {
-		t := names[i]
-		if i == m.screen {
-			t = lipgloss.NewStyle().Foreground(lipgloss.Color("#ffffff")).Background(cTabBg).Bold(true).Render(" " + t + " ")
+	var names []string
+	for i, t := range tabs {
+		n := strconv.Itoa(i + 1)
+		if t.screen == m.screen {
+			names = append(names, lipgloss.NewStyle().Foreground(lipgloss.Color("#ffffff")).Background(cTabBg).Bold(true).Render(" "+n+" "+t.name+" "))
 		} else {
-			t = " " + t + " "
+			names = append(names, " "+fg(cDim, n)+" "+t.name+" ")
 		}
-		tabs = append(tabs, t)
 	}
 	brand := bold("ai-factorio")
 	if m.f.ModeName != "" {
 		brand += fg(cDim, " · "+m.f.ModeName)
 	}
-	left := " " + brand + "   " + strings.Join(tabs, " ")
+	left := " " + brand + "   " + strings.Join(names, " ")
 	need := dimIf(0, cDim, fmt.Sprintf("▲ %d needs you", n))
 	if n > 0 {
 		need = badge(fmt.Sprintf(" ▲ %d needs you ", n))
@@ -554,6 +552,9 @@ func (m *model) header(w int) string {
 	right := need + "   " + dimIf(r, cBlue, fmt.Sprintf("%s %d running", m.spin(), r)) + "   " + dimIf(d, cGreen, fmt.Sprintf("✓ %d done", d)) + " "
 	if lipgloss.Width(left)+lipgloss.Width(right) > w { // narrow: the counts only
 		right = dimIf(n, cOrange, fmt.Sprintf("▲ %d", n)) + "  " + dimIf(r, cBlue, fmt.Sprintf("%s %d", m.spin(), r)) + "  " + dimIf(d, cGreen, fmt.Sprintf("✓ %d", d)) + " "
+	}
+	if lipgloss.Width(left)+lipgloss.Width(right) > w { // narrower: the tabs without the name of the program
+		left = strings.Join(names, "")
 	}
 	return lr(left, right, w)
 }
@@ -604,9 +605,9 @@ func (m *model) footerKeys() []string {
 	case 3:
 		return []string{"↑↓ change", "n new ticket"}
 	case 5:
-		return []string{"↑↓ scroll", "space/b page", "0 home"}
+		return []string{"↑↓ scroll", "space/b page", "1 home"}
 	case 4:
-		return []string{"↑↓ change", "enter docs", "o PR", "0 home"}
+		return []string{"↑↓ change", "enter docs", "o PR", "1 home"}
 	}
 	var k []string
 	if c := m.curChange(); c != nil && groupOf(c.st) < 3 {
@@ -1147,14 +1148,14 @@ func (m *model) eventLines(c *change, n int) []string {
 func (m *model) helpView(w, h int) string {
 	row := func(k, l string) string { return fit("  "+bold(k), 12) + l }
 	hd := func(s string) string { return fg(cDim, s) }
-	lines := []string{hd("Move"), row("↑↓", "change"), row("tab", "next change that needs you"), row("←→", "step"), row("0 … 6", "home · board · docs · costs · archive · stats · stage QA"), row("t", "board: next pane (output, events, docs, info)"), "",
+	lines := []string{hd("Move"), row("↑↓", "change"), row("tab", "next change that needs you"), row("←→", "step"), row("1 … 7", "the tabs, left to right: the number is on the tab"), row("t", "board: next pane (output, events, docs, info)"), "",
 		hd("On a step"), row("enter", "full agent output in the TUI (esc: back; f follow, g/G top/end)"), row("v", "accept a failing step as pass (with why)"), row("r", "rerun from a step (with a note)"), "",
 		hd("On a change"), row("a", "approve after intake"), row("A", "answer and resume; after merge: finish"), row("x", "stop (running): kills the step now"), row("o", "open the PR(s)"), row("i", "PR inbox: fix, reply or ignore what is new on the PR"), row("c", "edit its checks.yaml (build, lint, test)"), row("F", "finish: PR merged or closed, or a review"), "",
 		hd("Store"), row("E", "edit factory.yaml (budgets, models)"), row("M", "switch mode (agents, models, sandboxes) for new changes"), row("P", "prune docker in the sandboxes"), row("R", "remove the sandboxes (frees the disk; only when idle)"), "",
 		hd("Tickets"), row("n", "write a new ticket, or start or edit one"), row("L", "explore: pick a conversation with the ticket agent"), row("N", "explore: start a new conversation"), row("X", "skill lab: try experimental skills on these repos"), "",
-		hd("Home (0)"), row("tab", "move between the changes and the menu"), row("enter", "open the change on the board, or the menu item"), row("v", "accept the selected change that needs you"), "",
-		hd("Stage QA (6)"), row("space", "pick for a batch"), row("enter", "run the picked, or the selected one"), row("A", "answer its question and run again"), row("f", "start the drafted fix"), row("s", "skip: take it out without a check"), row("+", "add a merged PR by its link"), "",
-		hd("Archive (4)"), row("enter", "documents of a finished change"), row("o", "its PR(s)"), "",
+		hd("Home (1)"), row("tab", "move between the changes and the menu"), row("enter", "open the change on the board, or the menu item"), row("v", "accept the selected change that needs you"), "",
+		hd("Stage QA (3)"), row("space", "pick for a batch"), row("enter", "run the picked, or the selected one"), row("A", "answer its question and run again"), row("f", "start the drafted fix"), row("s", "skip: take it out without a check"), row("+", "add a merged PR by its link"), "",
+		hd("Archive (6)"), row("enter", "documents of a finished change"), row("o", "its PR(s)"), "",
 		fg(cDim, "The footer shows only the keys that work for what is selected."),
 		fg(cDim, "q quits the board; the runners keep going.")}
 	bw := min(w, 66)

@@ -68,9 +68,9 @@ The PR's code runs in the `checker` sandbox, which has your GitHub access: revie
 
 ## Use it
 
-Statistics: every agent run adds one row (model, step, cost, tokens, verdict) to `.ai-factorio/stats.db`. `factory stats` prints the cost for each step and compares models; `factory stats import` first reads the old agent logs; the TUI shows the same on tab `5`.
+Statistics: every agent run adds one row (model, step, cost, tokens, verdict) to `.ai-factorio/stats.db`. `factory stats` prints the cost for each step and compares models; `factory stats import` first reads the old agent logs; the TUI shows the same on tab `7`.
 
-Stage QA: with `stage:` in `factory.yaml`, a change goes to the Stage QA list when its PRs are merged (TUI tab `6`, or `factory stage`). Pick one or more and run them. The factory first reads which version stage runs, and starts only the ones that are there. Each gets a verdict: works, broken (with a drafted fix ticket that you start), or can't tell (one question for you). `+` adds the PR of another person.
+Stage QA: with `stage:` in `factory.yaml`, a change goes to the Stage QA list when its PRs are merged (TUI tab `3`, or `factory stage`). Pick one or more and run them. The factory first reads which version stage runs, and starts only the ones that are there. Each gets a verdict: works, broken (with a drafted fix ticket that you start), or can't tell (one question for you). `+` adds the PR of another person.
 
 Stores: `factory init <name> --repo <path>` makes one in `stores/<name>/` (git-ignored). A store kept in another place goes in `.ai-factorio/stores.yaml` (`stores: {name: /path/to/store}`; `$AI_FACTORIO_HOME` sets another folder for that file). Each store has its own sandboxes, named `ai-factorio-<store folder>-<key>`.
 

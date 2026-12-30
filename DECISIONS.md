@@ -403,11 +403,13 @@ is it on stage. The check itself comes next.
 
 ## D70 · Stage QA in the TUI
 
-A tab after Board (key `6`): the list on the left, the selected item on the right.
+A tab after Board (key `3`): the list on the left, the selected item on the right.
 - **Groups:** NEEDS YOU (broken, can't tell), RUNNING, TO CHECK. An item that works leaves the list. It stays under WORKS until the end
   of the day, so you can read the verdict.
 - **The detail** shows the verdict, the version on stage, the checks of the report, and what QA could not prove before the merge.
 - **Keys:** `space` picks, `enter` runs the picked items or the selected one, `A` answers, `f` opens the ticket dialog on the drafted fix,
   `s` skips (it asks first), `+` adds a PR by its link, `x` stops, `l` opens the log, `o` opens the PRs.
 - **`f` does not start the fix at once.** An agent wrote the ticket from stage data, so you see it first: `e` opens it, `enter` starts it.
+- **Tab keys go from `1`, left to right,** and each tab shows its number: Home `1`, Board `2`, Stage QA `3`, Docs `4`, Costs `5`,
+  Archive `6`, Stats `7`. Before, Home was `0`, and a new tab in the middle would have had the last number.
 - **TUI only.** The web page comes when this proves useful.

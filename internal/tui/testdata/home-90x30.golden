@@ -1,4 +1,4 @@
- ai-factorio    Home   Board   Stage QA   Docs   Costs   Archive   Stats    ▲ 1  ⠋ 1  ✓ 1 
+ 1 Home  2 Board  3 Stage QA  4 Docs  5 Costs  6 Archive  7 Stats           ▲ 1  ⠋ 1  ✓ 1 
 ──────────────────────────────────────────────────────────────────────────────────────────
                                                        │                                  
   1 change needs you.  1 running · 1 done today        │                                  
@@ -6,11 +6,11 @@
   NEEDS YOU ──────────────────────────────────────── 1 │  MENU ────────────────────────── 
  ▌ ⚠ delete-a-note     T-1 · mock                   2h │   ▸ New ticket                   
  ▌   qa not-verified                         ✓ ✓ ✓ ⚠ ○ │     Explore a repo               
-                                                       │     Docs                         
-  RUNNING ────────────────────────────────────────── 1 │     Costs                        
-   ⠋ tags              T-2 · mock, mock-client      2m │     Archive                      
-     apply · round 2                         ✓ ⠋ ○ ○ ○ │     Stats                        
                                                        │     Stage QA                     
+  RUNNING ────────────────────────────────────────── 1 │     Docs                         
+   ⠋ tags              T-2 · mock, mock-client      2m │     Costs                        
+     apply · round 2                         ✓ ⠋ ○ ○ ○ │     Archive                      
+                                                       │     Stats                        
   DONE TODAY ─────────────────────────────────────── 1 │                                  
    ✓ version           T-3 · PR #1 merged    $1.60  4h │  TODAY ───────────────────────── 
                                                        │   spend    $0.04   ━━━━━━━ $30   

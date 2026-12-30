@@ -208,7 +208,7 @@ func (m *model) stageDir(it *run.StageView) string {
 func (m *model) stageFooter() []string {
 	it := m.stageItem(m.stage.sel)
 	if it == nil {
-		return []string{"+ add PR", "0 home"}
+		return []string{"+ add PR", "1 home"}
 	}
 	var k []string
 	if n := len(m.stage.picked); n > 0 {
