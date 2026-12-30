@@ -542,6 +542,7 @@ func (r *Runner) finish(ctx context.Context, why string) error {
 	if err := r.save(); err != nil {
 		return err
 	}
+	r.toStage(ctx)
 	r.prune(ctx)
 	return nil
 }
@@ -618,6 +619,7 @@ func (r *Runner) loop(ctx context.Context) error {
 			if err := r.save(); err != nil {
 				return err
 			}
+			r.toStage(ctx)
 			r.prune(ctx)
 			return nil
 		}

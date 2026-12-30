@@ -37,6 +37,7 @@ type Factory struct {
 	Telegram  *Telegram           `yaml:"telegram"` // optional: notifications go to a Telegram bot
 	Theme     string              `yaml:"theme"`    // TUI colors: auto (from the terminal background, the default) | dark | light
 	QASlots   int                 `yaml:"qa_slots"` // how many `queue: true` steps run at once on this Mac, all stores together (D56)
+	Stage     *Stage              `yaml:"stage"`    // optional: where the versions that stage runs are written (D68)
 	Dir       string              `yaml:"-"`        // store dir, absolute
 }
 
@@ -89,6 +90,7 @@ type Repo struct {
 	Checks  map[string]string   `yaml:"checks"`
 	Context string              `yaml:"context"`
 	Rules   map[string][]string `yaml:"rules"`
+	Stage   []string            `yaml:"stage"` // services on stage that are built from this repo; empty: it does not deploy there
 }
 
 type Step struct {
@@ -205,6 +207,9 @@ func LoadFactoryMode(storeDir, mode string) (*Factory, error) {
 	if err := f.checkSetup(); err != nil {
 		return nil, fmt.Errorf("factory.yaml: %w", err)
 	}
+	if err := f.checkStage(); err != nil {
+		return nil, fmt.Errorf("factory.yaml: %w", err)
+	}
 	if err := f.useMode(mode); err != nil {
 		return nil, fmt.Errorf("factory.yaml: %w", err)
 	}
@@ -215,6 +220,49 @@ func LoadFactoryMode(storeDir, mode string) (*Factory, error) {
 		f.Skillsets = filepath.Join(dir, f.Skillsets)
 	}
 	return &f, nil
+}
+
+// Stage says how to find the version that stage runs: one file in one repo has a `<service> = "<image>"` line for
+// each service, and the title of each deploy commit names the services and the release tag.
+type Stage struct {
+	Repo    string `yaml:"repo"`    // a repo of this file
+	File    string `yaml:"file"`    // path in that repo
+	Release string `yaml:"release"` // regular expression for the title: group 1 is the services, group 2 the tag
+}
+
+func (f *Factory) checkStage() error {
+	if f.Stage == nil {
+		for name, r := range f.Repos {
+			if len(r.Stage) > 0 {
+				return fmt.Errorf("repo %s has stage:, but the store has no stage: {repo, file, release}", name)
+			}
+		}
+		return nil
+	}
+	s := f.Stage
+	if _, ok := f.Repos[s.Repo]; !ok {
+		return fmt.Errorf("stage: repo %q is not in repos:", s.Repo)
+	}
+	if s.File == "" {
+		return errors.New("stage: file is missing")
+	}
+	re, err := regexp.Compile(s.Release)
+	if err != nil {
+		return fmt.Errorf("stage: release: %w", err)
+	}
+	if re.NumSubexp() != 2 {
+		return fmt.Errorf("stage: release: %q, want two groups: the services and the tag", s.Release)
+	}
+	return nil
+}
+
+// RepoPath is the local checkout of a repo.
+func (f *Factory) RepoPath(name string) string {
+	p := f.Repos[name].Path
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(f.Dir, p)
+	}
+	return p
 }
 
 // PrefixName is a valid prefix: of factory.yaml.

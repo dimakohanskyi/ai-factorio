@@ -42,6 +42,10 @@ const usage = `usage:
   factory fix <change> --items id,.. [--note ..] [--from <step>]   send PR items back to the builder
   factory reply <change> --items id --text ..   answer a PR item on GitHub
   factory ignore <change> --items id,..
+  factory stage                    merged work that waits for a check on stage
+  factory stage check <id>..       is it on stage now?
+  factory stage add <PR link>      add a PR, for example of a teammate
+  factory stage skip <id>..        take it out of the list
   factory ctx <change> [<repo>]
   factory try <skill> --change <c> [--repo r]
   factory explore [--new [--label ..]] [--session <n>]
@@ -162,11 +166,7 @@ func run1(args []string) error {
 	sandbox.Host.MCP, sandbox.Host.Network, sandbox.Host.Setup = f.MCP, f.Network, f.Setup
 	sandbox.Host.Repos = map[string]sandbox.Repo{}
 	for name, rp := range f.Repos {
-		path := rp.Path
-		if !filepath.IsAbs(path) {
-			path = filepath.Join(f.Dir, path)
-		}
-		sandbox.Host.Repos[name] = sandbox.Repo{Path: path, GitHub: rp.GitHub, Base: rp.Base}
+		sandbox.Host.Repos[name] = sandbox.Repo{Path: f.RepoPath(name), GitHub: rp.GitHub, Base: rp.Base}
 	}
 	r := run.New(f, p, run.DefaultHooks(*fake, f))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -215,6 +215,8 @@ func run1(args []string) error {
 			return err
 		}
 		return r.Ignore(arg(0), ids)
+	case "stage":
+		return stageCmd(ctx, r, pos)
 	case "start":
 		if err := need("ticket-id"); err != nil {
 			return err
@@ -301,6 +303,34 @@ func run1(args []string) error {
 		return tui.Run(f, p, cli)
 	}
 	return fmt.Errorf("unknown command %q\n%s", cmd, usage)
+}
+
+func stageCmd(ctx context.Context, r *run.Runner, pos []string) error {
+	if len(pos) == 0 {
+		s, err := r.StageText()
+		fmt.Print(s)
+		return err
+	}
+	if len(pos) < 2 {
+		return fmt.Errorf("stage %s: name at least one item\n%s", pos[0], usage)
+	}
+	switch pos[0] {
+	case "add":
+		var errs []error
+		for _, link := range pos[1:] {
+			errs = append(errs, r.StageAdd(ctx, link))
+		}
+		return errors.Join(errs...)
+	case "skip":
+		return r.StageSkip(pos[1:])
+	case "check":
+		items, err := r.StageCheck(ctx, pos[1:])
+		for _, it := range items {
+			fmt.Printf("%s: %s\n%s\n", it.ID, it.Check.State, it.Check.Text)
+		}
+		return err
+	}
+	return fmt.Errorf("stage: unknown command %q\n%s", pos[0], usage)
 }
 
 // syncIdle is how long git may print nothing before its pull counts as hung. It is not a limit on the whole pull:
