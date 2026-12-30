@@ -100,7 +100,7 @@ make tui                                      # opens on Home (0): ticket board,
                                               #   R remove sandboxes, ? keys. Footer: sandboxes, free disk, today's cost. factory.yaml theme: auto|dark|light.
 ```
 
-Before `start`, `resume`, `approve`, `explore` and `lab`, each repo in `factory.yaml` with `github:` is pulled (`git pull --ff-only`), so agents never plan on old code. It stops if a checkout is not on its `base` branch or the pull fails.
+Before `start`, `resume`, `approve`, `explore` and `lab`, each repo in `factory.yaml` with `github:` is pulled (`git pull --ff-only`), so agents never plan on old code. It stops if a checkout is not on its `base` branch or the pull fails, and names every such repo. The repos are pulled at the same time. A big or slow pull can take as long as it needs, but one that shows no progress for 30 s is stopped and tried once more.
 
 A run stops and waits for you in four cases, each with a Telegram message, if `telegram:` is set in `factory.yaml` (also sent: change done, and a step sent back to an earlier one):
 1. **Intake and preflight passed:** read `changes/<c>/intake.md`, then `approve`. Preflight runs build and lint once on the base branch, so the approved checks have run (D44).

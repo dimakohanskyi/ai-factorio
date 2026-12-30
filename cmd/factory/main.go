@@ -2,16 +2,23 @@
 package main
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
+	"syscall"
+	"time"
 
 	"ai-factorio/internal/config"
 	"ai-factorio/internal/run"
@@ -260,34 +267,105 @@ func run1(args []string) error {
 	return fmt.Errorf("unknown command %q\n%s", cmd, usage)
 }
 
+// syncIdle is how long git may print nothing before its pull counts as hung. It is not a limit on the whole pull:
+// a big repo or a slow line keeps reporting progress and keeps running.
+var syncIdle = 30 * time.Second
+
+const (
+	syncParallel = 16 // pulls at the same time
+	syncTries    = 2
+)
+
 // syncRepos fast-forwards each checkout that has a GitHub repo to origin/<base>. It never merges or rebases.
+// The repos are pulled at the same time, and the error names every repo that failed.
 func syncRepos(ctx context.Context, repos map[string]sandbox.Repo) error {
-	for name, r := range repos {
-		if r.GitHub == "" {
+	names := slices.Sorted(maps.Keys(repos))
+	errs := make([]error, len(names))
+	slots := make(chan struct{}, syncParallel)
+	var wg sync.WaitGroup
+	for i, name := range names {
+		if repos[name].GitHub == "" {
 			continue
 		}
-		base := cmp.Or(r.Base, "main")
-		git := func(args ...string) (string, error) {
-			c := exec.CommandContext(ctx, "git", append([]string{"-C", r.Path}, args...)...)
-			c.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0") // fail, never hang on a password prompt
-			out, err := c.CombinedOutput()
-			if err != nil {
-				err = fmt.Errorf("sync %s: git %s: %w: %s", name, args[0], err, out)
-			}
-			return strings.TrimSpace(string(out)), err
-		}
-		branch, err := git("branch", "--show-current")
+		slots <- struct{}{}
+		wg.Add(1)
+		go func() {
+			defer func() { <-slots; wg.Done() }()
+			errs[i] = syncRepo(ctx, name, repos[name])
+		}()
+	}
+	wg.Wait()
+	return errors.Join(errs...)
+}
+
+func syncRepo(ctx context.Context, name string, r sandbox.Repo) error {
+	base := cmp.Or(r.Base, "main")
+	git := func(args ...string) (string, error) {
+		out, err := runIdle(ctx, syncIdle, "git", append([]string{"-C", r.Path}, args...)...)
 		if err != nil {
-			return err
+			err = fmt.Errorf("sync %s: git %s: %w: %s", name, args[0], err, out)
 		}
-		if branch != base { // a pull here would move another branch
-			return fmt.Errorf("sync %s: checkout %s is on %q, not %q", name, r.Path, branch, base)
-		}
-		if _, err := git("pull", "-q", "--ff-only", "origin", base); err != nil {
+		return out, err
+	}
+	branch, err := git("branch", "--show-current")
+	if err != nil {
+		return err
+	}
+	if branch != base { // a pull here would move another branch
+		return fmt.Errorf("sync %s: checkout %s is on %q, not %q", name, r.Path, branch, base)
+	}
+	for try := 1; ; try++ {
+		// --progress: without a terminal git is silent while it downloads, and would look hung
+		if _, err = git("pull", "--progress", "--ff-only", "origin", base); err == nil || try == syncTries || ctx.Err() != nil {
 			return err
 		}
 	}
-	return nil
+}
+
+// runIdle runs a command and returns its output. It stops the command and its children when they print
+// nothing for idle.
+func runIdle(ctx context.Context, idle time.Duration, name string, args ...string) (string, error) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	timer := time.AfterFunc(idle, func() { cancel(fmt.Errorf("no output for %s", idle)) })
+	defer timer.Stop()
+
+	c := exec.CommandContext(ctx, name, args...)
+	c.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0") // fail, never hang on a password prompt
+	out := &idleBuffer{timer: timer, idle: idle}
+	c.Stdout, c.Stderr = out, out // one writer for both: exec then never writes to it from two goroutines
+	// git starts helpers (git-remote-https) that hold the output open: stop the whole group
+	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	c.Cancel = func() error { return syscall.Kill(-c.Process.Pid, syscall.SIGKILL) }
+	c.WaitDelay = time.Second
+
+	err := c.Run()
+	if err != nil && ctx.Err() != nil {
+		err = context.Cause(ctx)
+	}
+	return out.text(), err
+}
+
+// idleBuffer collects output and restarts the idle timer at each write.
+type idleBuffer struct {
+	b     bytes.Buffer
+	timer *time.Timer
+	idle  time.Duration
+}
+
+func (w *idleBuffer) Write(p []byte) (int, error) {
+	w.timer.Reset(w.idle)
+	return w.b.Write(p)
+}
+
+// text is the output without the progress updates that a later "\r" overwrote.
+func (w *idleBuffer) text() string {
+	lines := strings.Split(strings.TrimSpace(w.b.String()), "\n")
+	for i, l := range lines {
+		l = strings.TrimRight(l, "\r")
+		lines[i] = l[strings.LastIndex(l, "\r")+1:]
+	}
+	return strings.Join(lines, "\n")
 }
 
 // parseAnywhere lets flags come before, between or after positional args.
