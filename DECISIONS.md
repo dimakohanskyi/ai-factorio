@@ -410,6 +410,6 @@ A tab after Board (key `3`): the list on the left, the selected item on the righ
 - **Keys:** `space` picks, `enter` runs the picked items or the selected one, `A` answers, `f` opens the ticket dialog on the drafted fix,
   `s` skips (it asks first), `+` adds a PR by its link, `x` stops, `l` opens the log, `o` opens the PRs.
 - **`f` does not start the fix at once.** An agent wrote the ticket from stage data, so you see it first: `e` opens it, `enter` starts it.
-- **Tab keys go from `1`, left to right,** and each tab shows its number: Home `1`, Board `2`, Stage QA `3`, Docs `4`, Costs `5`,
+- **Tab keys go from `1`, left to right.** The tabs show no numbers. Home `1`, Board `2`, Stage QA `3`, Docs `4`, Costs `5`,
   Archive `6`, Stats `7`. Before, Home was `0`, and a new tab in the middle would have had the last number.
 - **TUI only.** The web page comes when this proves useful.

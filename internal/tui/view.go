@@ -532,12 +532,11 @@ func (m *model) header(w int) string {
 		return fg(col, s)
 	}
 	var names []string
-	for i, t := range tabs {
-		n := strconv.Itoa(i + 1)
+	for _, t := range tabs {
 		if t.screen == m.screen {
-			names = append(names, lipgloss.NewStyle().Foreground(lipgloss.Color("#ffffff")).Background(cTabBg).Bold(true).Render(" "+n+" "+t.name+" "))
+			names = append(names, lipgloss.NewStyle().Foreground(lipgloss.Color("#ffffff")).Background(cTabBg).Bold(true).Render(" "+t.name+" "))
 		} else {
-			names = append(names, " "+fg(cDim, n)+" "+t.name+" ")
+			names = append(names, " "+t.name+" ")
 		}
 	}
 	brand := bold("ai-factorio")
@@ -552,9 +551,6 @@ func (m *model) header(w int) string {
 	right := need + "   " + dimIf(r, cBlue, fmt.Sprintf("%s %d running", m.spin(), r)) + "   " + dimIf(d, cGreen, fmt.Sprintf("✓ %d done", d)) + " "
 	if lipgloss.Width(left)+lipgloss.Width(right) > w { // narrow: the counts only
 		right = dimIf(n, cOrange, fmt.Sprintf("▲ %d", n)) + "  " + dimIf(r, cBlue, fmt.Sprintf("%s %d", m.spin(), r)) + "  " + dimIf(d, cGreen, fmt.Sprintf("✓ %d", d)) + " "
-	}
-	if lipgloss.Width(left)+lipgloss.Width(right) > w { // narrower: the tabs without the name of the program
-		left = strings.Join(names, "")
 	}
 	return lr(left, right, w)
 }
@@ -1148,7 +1144,7 @@ func (m *model) eventLines(c *change, n int) []string {
 func (m *model) helpView(w, h int) string {
 	row := func(k, l string) string { return fit("  "+bold(k), 12) + l }
 	hd := func(s string) string { return fg(cDim, s) }
-	lines := []string{hd("Move"), row("↑↓", "change"), row("tab", "next change that needs you"), row("←→", "step"), row("1 … 7", "the tabs, left to right: the number is on the tab"), row("t", "board: next pane (output, events, docs, info)"), "",
+	lines := []string{hd("Move"), row("↑↓", "change"), row("tab", "next change that needs you"), row("←→", "step"), row("1 … 7", "the tabs, left to right"), row("t", "board: next pane (output, events, docs, info)"), "",
 		hd("On a step"), row("enter", "full agent output in the TUI (esc: back; f follow, g/G top/end)"), row("v", "accept a failing step as pass (with why)"), row("r", "rerun from a step (with a note)"), "",
 		hd("On a change"), row("a", "approve after intake"), row("A", "answer and resume; after merge: finish"), row("x", "stop (running): kills the step now"), row("o", "open the PR(s)"), row("i", "PR inbox: fix, reply or ignore what is new on the PR"), row("c", "edit its checks.yaml (build, lint, test)"), row("F", "finish: PR merged or closed, or a review"), "",
 		hd("Store"), row("E", "edit factory.yaml (budgets, models)"), row("M", "switch mode (agents, models, sandboxes) for new changes"), row("P", "prune docker in the sandboxes"), row("R", "remove the sandboxes (frees the disk; only when idle)"), "",

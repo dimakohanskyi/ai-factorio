@@ -577,7 +577,7 @@ func TestStatsScreen(t *testing.T) {
 	}
 }
 
-// The number on a tab is its key, and the menu of Home uses the same keys.
+// The key of a tab is its place, and the menu of Home uses the same keys. The tab shows no number.
 func TestTabKeys(t *testing.T) {
 	m := rig(t)
 	m.w, m.h = 130, 34
@@ -587,8 +587,8 @@ func TestTabKeys(t *testing.T) {
 		if m.screen != tab.screen || tabKey(tab.screen) != k {
 			t.Errorf("key %s opens screen %d, want %s", k, m.screen, tab.name)
 		}
-		if !strings.Contains(m.View(), k+" "+tab.name) {
-			t.Errorf("the tab %s does not show its key %s", tab.name, k)
+		if head, _, _ := strings.Cut(m.View(), "\n"); !strings.Contains(head, tab.name) || strings.Contains(head, k+" "+tab.name) {
+			t.Errorf("tab %s: %s", tab.name, head)
 		}
 		for _, it := range menuItems {
 			if it.label == tab.name && it.key != k {
