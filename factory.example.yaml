@@ -97,6 +97,14 @@ budget:
 #     su agent -c "go version; golangci-lint version"
 #   checker: *gosetup
 
+# Optional: Stage QA, a check of merged work on stage. It needs to know which version stage runs: `file` in `repo` has a
+# `<service> = "<image>"` line per service, and the title of each deploy commit names the services and the tag.
+# Then give each repo that deploys to stage its services: stage: [api]
+# stage:
+#   repo: infra
+#   file: stage/images.hcl
+#   release: '^Release (.+) (v\S+) to stage'
+
 repos:
   dwizard-mock:
     path: ../dwizard-mock          # local checkout

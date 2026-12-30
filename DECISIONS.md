@@ -370,3 +370,18 @@ The factory moves to a server without SSH access. `explore`, `lab` and the setup
 - **The token can be fixed** (`AI_FACTORIO_WEB_TOKEN`), because nobody sees the printed link on a server. Child processes do not get it.
 - **`--host` names the public host,** so the check against foreign host names stays on behind a proxy.
 - **Not yet:** separate users, roles, a record of who typed what, a limit on login tries. Everyone with the token shares one session.
+
+## D68 · Stage QA: the list and the stage check
+
+After a merge nobody checked that the change works on stage. This is the first part: which work waits for a check, and
+is it on stage. The check itself comes next.
+- **A list of changes, not of releases.** You pick one or several. A change with a merged PR enters when it ends; it stays done, and
+  the list keeps its own status. A PR of another person is added by link. Older changes are not added by themselves.
+- **Merged is not on stage.** The check runs when you ask, so there is no polling and the answer is fresh.
+- **The version comes from git.** Stage is pinned by image, and a comment beside a pin can be old. The deploy commit that set the
+  same image names the release. A rollback sets an older image again, so it gives the older release.
+- **"Cannot find out" is its own answer,** never "not released".
+- **Several services of one repo** can run different versions. One that has the PR is enough, and the text names the others. The
+  factory does not know which service a PR changes.
+- **All PRs of a change must be on stage.** Repos that do not deploy there do not count.
+- **Project settings stay in the store** (D59): the file, the title format and the services are in `factory.yaml`.

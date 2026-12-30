@@ -202,3 +202,24 @@ func TestQASlots(t *testing.T) {
 		}
 	}
 }
+
+func TestStageConfig(t *testing.T) {
+	const repos = "repos:\n  svc: { path: svc, stage: [api] }\n  infra: { path: infra }\n"
+	for body, want := range map[string]string{
+		"stage: { repo: infra, file: pins.hcl, release: '^Release (.+) (\\S+) to stage' }\n": "",
+		"": "repo svc has stage:",
+		"stage: { repo: nope, file: pins.hcl, release: '(a) (b)' }\n": "not in repos",
+		"stage: { repo: infra, release: '(a) (b)' }\n":                "file is missing",
+		"stage: { repo: infra, file: p, release: 'Release (.+)' }\n":  "want two groups",
+		"stage: { repo: infra, file: p, release: '(' }\n":             "release:",
+	} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "factory.yaml"), []byte("version: 1\n"+body+repos), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := LoadFactory(dir)
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%q: got %v, want %q", body, err, want)
+		}
+	}
+}

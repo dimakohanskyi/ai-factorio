@@ -66,7 +66,7 @@ func resolveStore(cmd, asked, key string) (string, error) {
 func findStore(cmd, key string, stores []config.Store) (string, error) {
 	var found []config.Store
 	switch {
-	case key == "" || slices.Contains([]string{"explore", "lab", "prune"}, cmd):
+	case key == "" || slices.Contains([]string{"explore", "lab", "prune", "stage"}, cmd):
 		return "", fmt.Errorf("%s: give --store, one of: %s", cmd, names(stores))
 	case cmd == "start":
 		if m := ticketPrefix.FindStringSubmatch(key); m != nil {

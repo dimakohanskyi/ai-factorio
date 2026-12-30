@@ -17,6 +17,7 @@ pr-projects/
     internal/ctx/             build ctx JSON (section 6)
     internal/sandbox/         sbx + agent CLIs (section 8)
     internal/inbox/           comments, reviews, red checks and conflicts of open PRs (D66)
+    internal/stage/           Stage QA list, and the version that stage runs (D68)
     internal/tui/             board
     pipeline.yaml             the steps (section 3)
     stores/<name>/            stores made by `factory init` (D63); gitignored, same layout as below
@@ -65,8 +66,18 @@ repos:
       Small Go HTTP service. Standard library only.
     rules:                                   # per artifact or step, list of strings
       proposal: []
+    stage: [api]                             # optional: services on stage built from this repo (D68)
   dwizard-mock-client: { ... same keys ... }
 ```
+
+`stage` (D68), optional, tells the factory which version stage runs:
+```yaml
+stage:
+  repo: infra                                # a repo of this file
+  file: stage/images.hcl                     # has one `<service> = "<image>"` line per service
+  release: '^Release (.+) (v\S+) to stage'   # title of a deploy commit: group 1 the services, group 2 the tag
+```
+A repo without its own `stage:` list does not enter Stage QA.
 
 `network` and `setup` (D59):
 - `network` can only allow. GitHub hosts and wildcards are refused, so a store cannot undo the deny rules of section 8.
@@ -156,6 +167,10 @@ changes/<change>/
 ```
 
 Change name: kebab-case, unique in the store.
+
+`<store>/stage.json` is the Stage QA list (D68), written under a lock on `stage.lock`:
+`{"items": [{id, change, ticket, title, author, prs: {repo: n}, status: open|skipped, added, check: {state, text, at}}]}`.
+`id` is the change name, or `<repo>-<n>` for a PR added by link. `check.state`: `on-stage`, `not-merged`, `unreleased`, `other` (stage runs another version), `unknown`.
 
 ## 5. Result file and done checks
 
@@ -333,6 +348,10 @@ factory inbox [<change>]                                    one read of the open
 factory fix <change> --items id,.. [--note ..] [--from s]   resume from apply (or s) with the chosen PR items in the note
 factory reply <change> --items id --text ..                 post the text on the PR, in the thread of a line comment
 factory ignore <change> --items id,..                       close PR items
+factory stage                                               the Stage QA list (D68)
+factory stage check <id>..                                  is it on stage now? Fetches the repos, saves the answer
+factory stage add <PR link>..                               add a PR; the PR of a change adds that change
+factory stage skip <id>..                                   take items out of the list
 factory ctx <change> [<repo>]                               print ctx JSON
 factory try <skill> --change <c> [--repo r]                 run one agent step alone (skill testing)
 factory explore [--new [--label ..]] [--session <n>]        interactive exploration conversation in the thinker sandbox (D35): new, resume n, or the latest
