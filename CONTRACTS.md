@@ -171,7 +171,7 @@ Change name: kebab-case, unique in the store.
 `<store>/stage.json` is the Stage QA list (D68), written under a lock on `stage.lock`:
 `{"items": [{id, change, ticket, title, author, prs: {repo: n}, status: open|skipped, added, check: {state, text, at}, fix}]}`.
 `id` is the change name, or `<repo>-<n>` for a PR added by link. `check.state`: `on-stage`, `not-merged`, `unreleased`, `other` (stage runs another version), `unknown`. `fix` is the drafted ticket.
-A run of an item (D69) is the folder `changes/stage-<id>/` with `size: stage` in state.json: `ticket.md` (written by the runner: `Change:`, `PR:` and `Stage:` lines), `answers.md`, `reviews/stage-qa.md`, `fix-ticket.md` (a draft of the agent; the runner copies it to `tickets/`), results, logs and events as usual. The state has no `pr`, because the PRs are merged. TUI board, web page and `factory status` leave these folders out. What an item shows (`to-check`, `running`, `broken`, `cant-tell`, `works`) comes from its last run and is not stored.
+A run of an item (D69) is the folder `changes/stage-<id>/` with `size: stage` in state.json: `ticket.md` (written by the runner: `Change:`, `PR:`, `Stage:` and `Tools:` lines; the tools are the `mcp:` servers of the checker), `answers.md`, `reviews/stage-qa.md`, `fix-ticket.md` (a draft of the agent; the runner copies it to `tickets/`), results, logs and events as usual. The state has no `pr`, because the PRs are merged. TUI board, web page and `factory status` leave these folders out. What an item shows (`to-check`, `running`, `broken`, `cant-tell`, `works`) comes from its last run and is not stored.
 
 ## 5. Result file and done checks
 

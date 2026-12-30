@@ -393,6 +393,15 @@ func (r *Runner) stageFolder(it stage.Item) error {
 	for _, l := range strings.Split(it.Check.Text, "\n") {
 		fmt.Fprintf(&b, "Stage: %s\n", l)
 	}
+	// named here, because an agent that must find them itself used curl, which the sandbox network blocks
+	var tools []string
+	for name, boxes := range r.F.MCP {
+		if slices.Contains(boxes, "checker") {
+			tools = append(tools, name)
+		}
+	}
+	slices.Sort(tools)
+	fmt.Fprintf(&b, "Tools: %s\n", cmp.Or(strings.Join(tools, ", "), "none"))
 	if err := os.WriteFile(filepath.Join(dir, "ticket.md"), []byte(b.String()), 0o644); err != nil {
 		return err
 	}

@@ -19,7 +19,7 @@ A change is merged and deployed to stage. Prove that it works there, with real d
 1. **Read the context**
 
    Read the ctx JSON named in the prompt. Then read `<skillset_dir>/shared/writing-style.md` and `<skillset_dir>/shared/conventions.md`.
-   Read `<change_dir>/ticket.md`. Its `PR:` lines are the merged PRs. Its `Stage:` lines say which version stage runs: the factory proved this from git, so do not check it again.
+   Read `<change_dir>/ticket.md`. Its `PR:` lines are the merged PRs. Its `Stage:` lines say which version stage runs: the factory proved this from git, so do not check it again. The `Tools:` line names the MCP servers of this sandbox: they are your way to stage.
    If `<change_dir>/answers.md` exists, read it. It holds the answers of the person and has priority over guesses.
    Follow every rule in ctx `rules["stage-qa"]`. It says how to reach stage for this project.
 
@@ -44,13 +44,15 @@ A change is merged and deployed to stage. Prove that it works there, with real d
    - **Performance:** the same request or metric before and after the deploy, with several samples.
    - **Settings or infrastructure:** the service is healthy, the new setting has an effect, and there are no new errors in the logs since the deploy.
 
+   Then connect each check to a tool. List the tools of every server on the `Tools:` line and read their descriptions, before any other way to stage. Use the API server for the actual value, the databases for the expected value and for real input (addresses, blocks, ids), and logs or metrics for the rest. The sandbox network can block a direct request (`curl`) to a stage host: that is not a missing access. Use the server instead, and do not look for a way around the block.
+
 4. **Find the expected value first**
 
    For each check, find real input on stage, then the expected value from an independent source, and only then the actual value.
    - Two answers from the same code or the same table are not independent.
    - An empty result proves nothing until another source shows that it must be empty.
    - Stage data can still be loading. Use a finished range, below the lowest height or time that every store has. A difference at the newest data is not a defect: check again in an older range.
-   - If one source is not available, look for another one before you give up.
+   - If one source is not available, look for another one before you give up. "No access" is an answer only after you called the tools of the `Tools:` line and they failed: give the real error of each.
 
 5. **Run the checks**
 

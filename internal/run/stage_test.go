@@ -233,6 +233,7 @@ func runRig(t *testing.T, verdicts string) *rig {
 	must(t, err)
 	g.r.Full = p
 	pin(infra, "Release api v1 to stage", "api", "aaa")
+	g.r.F.MCP = map[string][]string{"stage-db": {"checker"}, "stage-api": {"lab", "checker"}, "docs": {"thinker"}}
 	g.r.H.Run = func(ctx context.Context, s sandbox.Step) (sandbox.Outcome, error) {
 		if s.Sandbox != "checker" || !strings.Contains(s.Prompt, "/skills/stage-qa/SKILL.md") {
 			t.Errorf("sandbox %s, prompt %q", s.Sandbox, s.Prompt)
@@ -297,7 +298,7 @@ func TestStageRunWorks(t *testing.T) {
 	}
 	b, err := os.ReadFile(filepath.Join(g.store, "changes", "stage-svc-7", "ticket.md"))
 	must(t, err)
-	for _, want := range []string{"Size: stage\n", "PR: o/svc#7\n", "Stage: svc#7 is on stage (api v1)\n"} {
+	for _, want := range []string{"Size: stage\n", "PR: o/svc#7\n", "Stage: svc#7 is on stage (api v1)\n", "Tools: stage-api, stage-db\n"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("ticket has no %q:\n%s", want, b)
 		}
