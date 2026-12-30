@@ -425,10 +425,13 @@ func LoadPipeline(path string) (*Pipeline, error) {
 }
 
 // Sizes are the flows of a pipeline. The first is the default (D38).
-var Sizes = []string{"normal", "quick", "large", Review}
+var Sizes = []string{"normal", "quick", "large", Review, StageQA}
 
 // Review is the flow for an existing PR (D46). It is opt-in: it runs only the steps that name it.
 const Review = "review"
+
+// StageQA is the flow that checks merged work on stage (D69). Opt-in too. Only `factory stage run` starts it.
+const StageQA = "stage"
 
 func validSize(z string) bool {
 	for _, x := range Sizes {
@@ -440,7 +443,7 @@ func validSize(z string) bool {
 }
 
 // For is the pipeline of one size: only the steps that run in it. "" is normal.
-// A step without sizes runs in every flow except review.
+// A step without sizes runs in every flow except review and stage.
 func (p *Pipeline) For(size string) *Pipeline {
 	if size == "" {
 		size = Sizes[0]
@@ -449,7 +452,7 @@ func (p *Pipeline) For(size string) *Pipeline {
 	for _, u := range p.Units {
 		var keep []Step
 		for _, s := range u {
-			if (len(s.Sizes) == 0 && size != Review) || slices.Contains(s.Sizes, size) {
+			if (len(s.Sizes) == 0 && size != Review && size != StageQA) || slices.Contains(s.Sizes, size) {
 				keep = append(keep, s)
 			}
 		}

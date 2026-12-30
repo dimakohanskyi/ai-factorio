@@ -191,7 +191,7 @@ func (s *Server) load(name string) (*detail, error) {
 		return nil, fs.ErrNotExist
 	}
 	st, err := run.LoadState(s.dir(name))
-	if err != nil {
+	if err != nil || st.Size == config.StageQA { // stage runs are in the TUI only
 		return nil, fs.ErrNotExist
 	}
 	d := &detail{summary: summary{State: *st}}

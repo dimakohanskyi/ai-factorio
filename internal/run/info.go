@@ -22,7 +22,7 @@ func (r *Runner) Status(change string) (string, error) {
 			return "", err
 		}
 		for _, d := range dirs {
-			if st, err := loadState(filepath.Join(r.F.Dir, "changes", d.Name())); err == nil {
+			if st, err := loadState(filepath.Join(r.F.Dir, "changes", d.Name())); err == nil && st.Size != config.StageQA { // those are in `factory stage`
 				fmt.Fprintf(&b, "%-40s %-8s %-8s at %s\n", d.Name(), st.Status, st.Waiting, r.stepAt(st.Cursor))
 			}
 		}

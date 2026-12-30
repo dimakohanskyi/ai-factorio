@@ -59,6 +59,7 @@ func TestPipelineSizes(t *testing.T) {
 		"":       "intake preflight propose apply ci gh-checks qa evidence merge",
 		"large":  "intake preflight propose plan-review apply ci gh-checks qa evidence merge",
 		"review": "pr-intake ci qa verdict",
+		"stage":  "stage-qa",
 	} {
 		if got := ids(size); got != want {
 			t.Errorf("size %q: %s, want %s", size, got, want)

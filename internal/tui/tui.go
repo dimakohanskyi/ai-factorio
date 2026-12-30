@@ -155,7 +155,7 @@ func (m *model) reload() {
 	ents, _ := os.ReadDir(dir)
 	var cs []change
 	for _, e := range ents {
-		if c, err := loadChange(filepath.Join(dir, e.Name())); err == nil {
+		if c, err := loadChange(filepath.Join(dir, e.Name())); err == nil && c.st.Size != config.StageQA {
 			cs = append(cs, c)
 		}
 	}

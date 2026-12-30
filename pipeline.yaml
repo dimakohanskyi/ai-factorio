@@ -231,6 +231,27 @@ steps:
     done: { cmd: true }
     on_fail: escalate
 
+  # ---- Stage QA: merged work on stage (D69) -------------------------------
+  # Opt-in, started by `factory stage run` only, after a script proved that stage runs the PRs. Reads stage, never writes.
+  # changes = broken: the run ends, and the factory drafts a fix ticket. The other verdicts wait for your answer.
+  - id: stage-qa
+    sizes: [stage]
+    stage: verify
+    per: change
+    kind: agent
+    skill: stage-qa
+    sandbox: checker
+    queue: true
+    gate: auto
+    done: { result: true }
+    ask: human
+    verdict:
+      pass: next
+      changes: next
+      not-verified: halt
+      needs-human: halt
+      unclear: halt
+
   # ---- Stage 5 (diagram): deploy and monitor. Not in v1 (D11). ------------
   # - id: deploy
   #   stage: deploy

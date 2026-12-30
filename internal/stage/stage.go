@@ -50,6 +50,7 @@ type Item struct {
 	Status string         `json:"status"`
 	Added  time.Time      `json:"added"`
 	Check  *Check         `json:"check,omitempty"`
+	Fix    string         `json:"fix,omitempty"` // ticket drafted for a broken item
 }
 
 // List is <store>/stage.json.
