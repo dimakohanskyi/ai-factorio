@@ -20,7 +20,7 @@ import (
 
 // The home menu and the key each item stands for.
 var menuItems = []struct{ label, key string }{
-	{"New ticket", "n"}, {"Explore a repo", "L"}, {"Docs", "2"}, {"Costs", "3"}, {"Archive", "4"}, {"Stats", "5"},
+	{"New ticket", "n"}, {"Explore a repo", "L"}, {"Docs", "2"}, {"Costs", "3"}, {"Archive", "4"}, {"Stats", "5"}, {"Stage QA", "6"},
 }
 
 // boardWidth is the terminal width from which Home shows the ticket columns; below it, one list.

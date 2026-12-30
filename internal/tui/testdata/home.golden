@@ -1,4 +1,4 @@
- ai-factorio    Home   Board   Docs   Costs   Archive   Stats                   ▲ 1 needs you    ⠋ 1 running   ✓ 1 done 
+ ai-factorio    Home   Board   Stage QA   Docs   Costs   Archive   Stats        ▲ 1 needs you    ⠋ 1 running   ✓ 1 done 
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
                                                                         │                                               
   1 change needs you.  1 running · 1 done today                         │                                               
@@ -10,18 +10,18 @@
    (no title)       tags           ▌ delete-a-note    version           │     Costs                                     
                     mock, mock-cli ▌ mock             mock              │     Archive                                   
    ○ not started    ⠋ apply · r2   ▌ ⚠ qa not-verif   ✓ PR #1 merged    │     Stats                                     
-                    2m             ▌ 2h               $1.60 · 4h        │                                               
+                    2m             ▌ 2h               $1.60 · 4h        │     Stage QA                                  
+                                                                        │                                               
                                                                         │  TODAY ────────────────────────────────────── 
-                                                                        │   spend    $0.04   ━━━━━━━━━━━━━━ $30         
-  ACTIVITY ──────────────────────────────────────────────────────────── │   credits  2.5     ━━━━━━━━━━━━━━ 300         
-   2m    tags             apply--dwizard-mock r2 started                │   disk     120 GB free                        
-   2h    delete-a-note    escalate qa--dwizard-mock not-verified        │                                               
-   2h    delete-a-note    qa--dwizard-mock r1: not-verified: 1 check not│  SANDBOXES ────────────────────────────────── 
+  ACTIVITY ──────────────────────────────────────────────────────────── │   spend    $0.04   ━━━━━━━━━━━━━━ $30         
+   2m    tags             apply--dwizard-mock r2 started                │   credits  2.5     ━━━━━━━━━━━━━━ 300         
+   2h    delete-a-note    escalate qa--dwizard-mock not-verified        │   disk     120 GB free                        
+   2h    delete-a-note    qa--dwizard-mock r1: not-verified: 1 check not│                                               
+                                                                        │  SANDBOXES ────────────────────────────────── 
                                                                         │   ○ thinker   unknown                         
                                                                         │   ● builder   working · tags                  
                                                                         │   ○ checker   unknown                         
                                                                         │   ○ lab       unknown                         
-                                                                        │                                               
                                                                         │                                               
                                                                         │                                               
                                                                         │                                               

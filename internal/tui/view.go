@@ -532,7 +532,9 @@ func (m *model) header(w int) string {
 		return fg(col, s)
 	}
 	var tabs []string
-	for i, t := range []string{"Home", "Board", "Docs", "Costs", "Archive", "Stats"} {
+	names := []string{"Home", "Board", "Docs", "Costs", "Archive", "Stats", "Stage QA"}
+	for _, i := range []int{0, 1, stageScreen, 2, 3, 4, 5} {
+		t := names[i]
 		if i == m.screen {
 			t = lipgloss.NewStyle().Foreground(lipgloss.Color("#ffffff")).Background(cTabBg).Bold(true).Render(" " + t + " ")
 		} else {
@@ -595,6 +597,8 @@ func (m *model) footerKeys() []string {
 			k = append(k, "←→ column")
 		}
 		return k
+	case stageScreen:
+		return m.stageFooter()
 	case 2:
 		return []string{"↑↓ scroll", "space/b page", "←→ file", "[ ] change", "enter pager", "e editor", "n new ticket"}
 	case 3:
@@ -700,6 +704,10 @@ func (m *model) footer(w int) string {
 		if c := m.curChange(); c != nil {
 			return fg(cOrange, fit(" Stop "+c.st.Change+"? This kills the running step now. r (rerun) continues later.  [y] stop  any other key: no", w))
 		}
+	case m.ask == "stagestop":
+		return fg(cOrange, fit(" Stop the check of "+m.stage.sel+"? enter runs it again later.  [y] stop  any other key: no", w))
+	case m.ask == "stageskip":
+		return fg(cOrange, fit(" Take "+strings.Join(m.stageTargets(), ", ")+" out of the list without a check? + adds it again.  [y] skip  any other key: no", w))
 	case m.ask == "prune":
 		return fg(cOrange, fit(" Prune docker in this store's sandboxes? Unused images and volumes go; a running step keeps its own.  [y] prune  any other key: no", w))
 	case m.ask == "rmsbx":
@@ -759,6 +767,8 @@ func (m *model) View() string {
 		body = m.helpView(w, mainH)
 	case m.screen == 0:
 		body = strings.Join(m.homeView(w, mainH), "\n")
+	case m.screen == stageScreen:
+		body = m.stageView(w, mainH)
 	case m.screen == 2:
 		body = strings.Join(m.docsView(w, mainH), "\n")
 	case m.screen == 3:
@@ -1137,12 +1147,13 @@ func (m *model) eventLines(c *change, n int) []string {
 func (m *model) helpView(w, h int) string {
 	row := func(k, l string) string { return fit("  "+bold(k), 12) + l }
 	hd := func(s string) string { return fg(cDim, s) }
-	lines := []string{hd("Move"), row("↑↓", "change"), row("tab", "next change that needs you"), row("←→", "step"), row("0 … 5", "home · board · docs · costs · archive · stats"), row("t", "board: next pane (output, events, docs, info)"), "",
+	lines := []string{hd("Move"), row("↑↓", "change"), row("tab", "next change that needs you"), row("←→", "step"), row("0 … 6", "home · board · docs · costs · archive · stats · stage QA"), row("t", "board: next pane (output, events, docs, info)"), "",
 		hd("On a step"), row("enter", "full agent output in the TUI (esc: back; f follow, g/G top/end)"), row("v", "accept a failing step as pass (with why)"), row("r", "rerun from a step (with a note)"), "",
 		hd("On a change"), row("a", "approve after intake"), row("A", "answer and resume; after merge: finish"), row("x", "stop (running): kills the step now"), row("o", "open the PR(s)"), row("i", "PR inbox: fix, reply or ignore what is new on the PR"), row("c", "edit its checks.yaml (build, lint, test)"), row("F", "finish: PR merged or closed, or a review"), "",
 		hd("Store"), row("E", "edit factory.yaml (budgets, models)"), row("M", "switch mode (agents, models, sandboxes) for new changes"), row("P", "prune docker in the sandboxes"), row("R", "remove the sandboxes (frees the disk; only when idle)"), "",
 		hd("Tickets"), row("n", "write a new ticket, or start or edit one"), row("L", "explore: pick a conversation with the ticket agent"), row("N", "explore: start a new conversation"), row("X", "skill lab: try experimental skills on these repos"), "",
 		hd("Home (0)"), row("tab", "move between the changes and the menu"), row("enter", "open the change on the board, or the menu item"), row("v", "accept the selected change that needs you"), "",
+		hd("Stage QA (6)"), row("space", "pick for a batch"), row("enter", "run the picked, or the selected one"), row("A", "answer its question and run again"), row("f", "start the drafted fix"), row("s", "skip: take it out without a check"), row("+", "add a merged PR by its link"), "",
 		hd("Archive (4)"), row("enter", "documents of a finished change"), row("o", "its PR(s)"), "",
 		fg(cDim, "The footer shows only the keys that work for what is selected."),
 		fg(cDim, "q quits the board; the runners keep going.")}
@@ -1193,12 +1204,12 @@ func (m *model) modalView(w, h int) string {
 	}
 	bw := min(w-2, 78)
 	head := ""
-	if c := m.curChange(); c != nil && md.kind != "start" && md.kind != "explore" && md.kind != "explorenew" && md.kind != "mode" {
+	if c := m.curChange(); c != nil && md.kind != "start" && md.kind != "explore" && md.kind != "explorenew" && md.kind != "mode" && !strings.HasPrefix(md.kind, "stage") {
 		head = fg(cDim, c.st.Change+" · "+shortRepos(c.st.Repos))
 	}
 	var lines []string
 	title := map[string]string{"approve": "Approve", "answer": "Answer and resume", "rerun": "Rerun from a step",
-		"accept": "Accept " + md.step + " as pass", "start": "Tickets", "fix": "Fix from the PR", "reply": "Reply on the PR", "explore": "Exploration conversations", "mode": "Mode (now " + m.f.ModeName + ")", "explorenew": "New exploration conversation"}[md.kind]
+		"accept": "Accept " + md.step + " as pass", "start": "Tickets", "fix": "Fix from the PR", "reply": "Reply on the PR", "explore": "Exploration conversations", "mode": "Mode (now " + m.f.ModeName + ")", "explorenew": "New exploration conversation", "stageadd": "Add a merged PR to Stage QA", "stageanswer": "Answer: " + md.step}[md.kind]
 	if md.kind == "answer" {
 		if c := m.curChange(); c != nil && c.st.Waiting == "human" {
 			title = "Merged: finish the change"
@@ -1207,6 +1218,12 @@ func (m *model) modalView(w, h int) string {
 	}
 	if head != "" {
 		lines = append(lines, head)
+	}
+	if it := m.stageItem(md.step); md.kind == "stageanswer" && it != nil {
+		for _, l := range wrapLines(it.Text+"\n"+it.Detail, bw-4, 8) {
+			lines = append(lines, fg(cDim, l))
+		}
+		lines = append(lines, "")
 	}
 	if md.kind == "accept" || md.kind == "answer" {
 		if c := m.curChange(); c != nil && c.st.Reason != "" {

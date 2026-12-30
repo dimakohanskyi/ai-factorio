@@ -93,7 +93,7 @@ type model struct {
 	p      *config.Pipeline
 	cli    []string
 	w, h   int
-	screen int // 0 home, 1 board, 2 docs, 3 costs, 4 archive, 5 stats
+	screen int // 0 home, 1 board, 2 docs, 3 costs, 4 archive, 5 stats, 6 stage QA
 
 	changes []change
 	sel     int // selected change
@@ -130,6 +130,7 @@ type model struct {
 
 	docs  docsState
 	stats statsState
+	stage stageState
 	lv    *logState          // the open agent log (enter on a step), nil on the board
 	cache map[string]logInfo // log path -> parsed tail, keyed by size
 	frame int
@@ -184,6 +185,9 @@ func (m *model) reload() {
 	}
 	if m.screen == 5 {
 		m.loadStats()
+	}
+	if m.screen == stageScreen {
+		m.loadStage()
 	}
 }
 
@@ -548,6 +552,11 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.reload()
 	case sbxMsg:
 		m.sbxBusy, m.sbx, m.sbxOK = false, msg.st, msg.ok
+	case stageMsg:
+		for _, id := range msg.ids {
+			delete(m.stage.sent, id)
+		}
+		return m.Update(msg.done)
 	case done:
 		m.flash, m.flashBad, m.flashAt = clean(msg.line, 300), msg.bad, nowFn()
 		m.reload()
@@ -578,6 +587,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.run("prune")
 			case "rmsbx":
 				return m, m.removeSandboxes()
+			case "stagestop":
+				return m, m.run("stop", run.StageRun(m.stage.sel))
+			case "stageskip":
+				ids := m.stageTargets()
+				m.stage.picked = nil
+				return m, m.run("stage", append([]string{"skip"}, ids...)...)
 			}
 			return m, nil
 		}
@@ -645,7 +660,7 @@ func (m *model) key(k string) tea.Cmd {
 	case "?":
 		m.help = true
 		return nil
-	case "0", "1", "2", "3", "4", "5":
+	case "0", "1", "2", "3", "4", "5", "6":
 		was := m.screen
 		m.screen = int(k[0] - '0')
 		if (m.screen == 1 || m.screen == 3) && m.sel >= m.active() || m.screen == 4 && was != 4 ||
@@ -662,6 +677,9 @@ func (m *model) key(k string) tea.Cmd {
 		if m.screen == 5 {
 			m.stats.scroll = 0
 			m.loadStats()
+		}
+		if m.screen == stageScreen {
+			m.loadStage()
 		}
 		return nil
 	case "X": // the skill lab of this store (D47)
@@ -713,6 +731,11 @@ func (m *model) key(k string) tea.Cmd {
 	}
 	if m.screen == 2 {
 		if cmd, ok := m.docsKey(k); ok {
+			return cmd
+		}
+	}
+	if m.screen == stageScreen {
+		if cmd, ok := m.stageKey(k); ok {
 			return cmd
 		}
 	}
@@ -924,6 +947,18 @@ func (m *model) modalKey(k tea.KeyMsg) tea.Cmd {
 				return nil
 			}
 			return m.run("reply", md.step, "--items", md.ids[0], "--text", t)
+		case "stageadd":
+			if t == "" {
+				return nil
+			}
+			return m.run("stage", "add", t)
+		case "stageanswer":
+			if t == "" {
+				m.warn("write an answer first")
+				m.modal = md
+				return nil
+			}
+			return m.stageStart([]string{md.step}, "--answer", t)
 		case "approve":
 			return m.act("approve", "--note", t)
 		case "answer":

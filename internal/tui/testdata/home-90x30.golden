@@ -1,4 +1,4 @@
- ai-factorio    Home   Board   Docs   Costs   Archive   Stats               ▲ 1  ⠋ 1  ✓ 1 
+ ai-factorio    Home   Board   Stage QA   Docs   Costs   Archive   Stats    ▲ 1  ⠋ 1  ✓ 1 
 ──────────────────────────────────────────────────────────────────────────────────────────
                                                        │                                  
   1 change needs you.  1 running · 1 done today        │                                  
@@ -10,18 +10,18 @@
   RUNNING ────────────────────────────────────────── 1 │     Costs                        
    ⠋ tags              T-2 · mock, mock-client      2m │     Archive                      
      apply · round 2                         ✓ ⠋ ○ ○ ○ │     Stats                        
+                                                       │     Stage QA                     
+  DONE TODAY ─────────────────────────────────────── 1 │                                  
+   ✓ version           T-3 · PR #1 merged    $1.60  4h │  TODAY ───────────────────────── 
+                                                       │   spend    $0.04   ━━━━━━━ $30   
+  TO DO ──────────────────────────────────────────── 1 │   credits  2.5     ━━━━━━━ 300   
+   ○ T-9                                               │   disk     120 GB free           
                                                        │                                  
-  DONE TODAY ─────────────────────────────────────── 1 │  TODAY ───────────────────────── 
-   ✓ version           T-3 · PR #1 merged    $1.60  4h │   spend    $0.04   ━━━━━━━ $30   
-                                                       │   credits  2.5     ━━━━━━━ 300   
-  TO DO ──────────────────────────────────────────── 1 │   disk     120 GB free           
-   ○ T-9                                               │                                  
-                                                       │  SANDBOXES ───────────────────── 
-  ACTIVITY ─────────────────────────────────────────── │   ○ thinker   unknown            
-   2m    tags             apply--dwizard-mock r2 starte│   ● builder   working · tags     
-   2h    delete-a-note    escalate qa--dwizard-mock not│   ○ checker   unknown            
-   2h    delete-a-note    qa--dwizard-mock r1: not-veri│   ○ lab       unknown            
-                                                       │                                  
+  ACTIVITY ─────────────────────────────────────────── │  SANDBOXES ───────────────────── 
+   2m    tags             apply--dwizard-mock r2 starte│   ○ thinker   unknown            
+   2h    delete-a-note    escalate qa--dwizard-mock not│   ● builder   working · tags     
+   2h    delete-a-note    qa--dwizard-mock r1: not-veri│   ○ checker   unknown            
+                                                       │   ○ lab       unknown            
                                                        │                                  
                                                        │                                  
                                                        │                                  
