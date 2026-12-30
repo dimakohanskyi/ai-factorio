@@ -77,12 +77,31 @@ export type Runs = { project: string; runs: RunRow[] }
 export type Lab = { busy: boolean; skills: string[]; reports: { skill: string; file: string; date: string }[] } // GET /api/lab
 // GET /api/changes/{name}/log/{step}?repo=&round=   round is optional
 
-// The token comes once in the URL (?token=, printed by `factory web`) and stays in sessionStorage.
+// The link that `factory web` prints has the token (?token=). The login changes it into a cookie, which every
+// request sends by itself. Actions also send the token; the server gives it to a logged-in page.
 const url = new URL(location.href)
-if (url.searchParams.has('token')) {
-  sessionStorage.setItem('factory-token', url.searchParams.get('token')!)
+const linkToken = url.searchParams.get('token') ?? ''
+if (linkToken) {
   url.searchParams.delete('token')
   history.replaceState(null, '', url)
+}
+
+export type Session = { token: string; terminal: boolean } // GET /api/session
+export const LOGGED_OUT = 'factory-logged-out'
+let token = ''
+
+/** Logs in with a typed token, or the one of the link. Null: the page must ask for the token. */
+export async function openSession(typed?: string): Promise<Session | null> {
+  const t = typed ?? linkToken
+  if (t) {
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: t }) })
+    if (!r.ok && typed !== undefined) await ok(r) // an old link is no error when the cookie is still good
+  }
+  const r = await fetch('/api/session')
+  if (r.status === 401) return null
+  const s: Session = await (await ok(r)).json()
+  token = s.token
+  return s
 }
 
 async function ok(r: Response) {
@@ -90,13 +109,19 @@ async function ok(r: Response) {
   return r
 }
 
-export const getJSON = async <T>(path: string): Promise<T> => (await ok(await fetch(path))).json()
-export const getText = async (path: string) => (await ok(await fetch(path))).text()
+async function get(path: string) {
+  const r = await fetch(path)
+  if (r.status === 401) dispatchEvent(new Event(LOGGED_OUT))
+  return ok(r)
+}
+
+export const getJSON = async <T>(path: string): Promise<T> => (await get(path)).json()
+export const getText = async (path: string) => (await get(path)).text()
 
 export async function post(path: string, body: object = {}) {
   const r = await fetch(path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Factory-Token': sessionStorage.getItem('factory-token') ?? '' },
+    headers: { 'Content-Type': 'application/json', 'X-Factory-Token': token },
     body: JSON.stringify(body),
   })
   return (await ok(r)).json() as Promise<{ started: string; log: string }>

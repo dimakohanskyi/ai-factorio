@@ -338,6 +338,7 @@ factory try <skill> --change <c> [--repo r]                 run one agent step a
 factory explore [--new [--label ..]] [--session <n>]        interactive exploration conversation in the thinker sandbox (D35): new, resume n, or the latest
 factory lab                                                 experimental skills from lab/<store name>/ in the store's lab sandbox (D47)
 factory tui
+factory web [--addr 127.0.0.1:7070] [--host <name>] [--terminal]   web page (login: $AI_FACTORIO_WEB_TOKEN, else a random token); --terminal: a shell in the page (D67)
 factory init <name> --repo <path> [--agent claude|copilot] [--prefix P]   new store in stores/<name> (D63)
 ```
 An edited `tickets/<id>.md` (D51): `resume` copies it into the change, records the changed lines in `answers.md` and starts again from the first step, whatever `--from` says. `approve` refuses until then. A changed `Size:` or a new repo needs a new change.
@@ -346,6 +347,7 @@ An edited `tickets/<id>.md` (D51): `resume` copies it into the change, records t
 Global flag: `--store <name|path>`. Without it (D63): `tui` and `web` ask when there are several stores; other commands take `$AI_FACTORIO_STORE`, else the only store, else, of several, the one that the ticket prefix or ticket file (`start`) or the change name (change commands) points to, and stop if that is not exactly one. With no store: `../ai-factorio-store`.
 `factory web` and `factory tui` run `factory inbox` once a minute (output: `logs/inbox.log`). Web: `GET /api/changes` has `inbox` (open item count), the detail has `items`, `inbox_usd`, `inbox_credits`; `POST /api/changes/{name}/fix|reply|ignore` takes `{items, note, from, text}` with ids of open items only.
 `factory web` reads the lab but does not change it (D61). `GET /api/lab`: `{busy, skills, reports: [{skill, file, date}]}`, newest report first. `GET /api/lab/reports/<skill>/<name>.md`: the text of one report. Only regular `.md` files in `reports/<skill>/` are served. All other paths, hidden names and symlinks give 404, because the lab can hold passwords.
+`factory web` login (D67): `POST /api/login {token}` sets an HttpOnly cookie. All other `/api/` paths and `/terminal/` give 401 without the cookie or `X-Factory-Token`; a POST needs `X-Factory-Token` (403). `GET /api/session`: `{token, terminal}`. `/terminal/` is ttyd on a private Unix socket, 404 without `--terminal`; a WebSocket needs the `Origin` of the page. With `--host`, only that name and loopback names are served.
 `GET /api/runs`: `{project, runs: [{at, project, change, step, repo, round, agent, model, mode, verdict, usd, credits, seconds, input, output, cache_read, cache_write, exit}]}`, the recorded agent runs of all projects, newest first; `project` is the one of this store. No log paths are sent. No database is an empty list.
 `factory tui` opens in the mode last picked with `M` for that store (`.ai-factorio/last-mode.yaml`); `--mode` and `$AI_FACTORIO_MODE` win over it.
 Test flag: `--fake-agent` makes `sandbox.Run` write a canned result instead of calling sbx.

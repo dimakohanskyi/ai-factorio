@@ -4,15 +4,15 @@ import { getJSON, type Lab, type Summary } from './api'
 import { createMap, type Pick, type Station } from './map'
 import { Ticket, type TicketTab } from './Ticket'
 import { RunsWindow } from './RunTable'
-import { LabWindow, StartWindow, StationWindow } from './Windows'
+import { LabWindow, StartWindow, StationWindow, TerminalWindow } from './Windows'
 import { Card, STATIONS, bySince, needsYou, sizeColor, stateText, stepName, useActions, type Actions } from './ui'
 import { boxOf, sentBack, ticketBox } from './where'
 import './style.css'
 
-type Win = { change: string } | { station: Station } | { cost: true } | { start: true; ticket?: string }
+type Win = { change: string } | { station: Station } | { cost: true } | { terminal: true } | { start: true; ticket?: string }
 type Tab = 'need' | 'work' | 'done'
 
-export default function Factory() {
+export default function Factory({ terminal }: { terminal: boolean }) {
   const [changes, setChanges] = useState<Summary[] | null>(null)
   const [tickets, setTickets] = useState<string[]>([])
   const [lab, setLab] = useState<Lab | null>(null)
@@ -163,7 +163,6 @@ export default function Factory() {
               No connection to the factory
             </p>
           )}
-          {!actions.hasToken && <p className="banner">Actions are off. Open the link that factory web prints.</p>}
           {!win && <Flashed actions={actions} />}
         </div>
 
@@ -215,6 +214,7 @@ export default function Factory() {
               Start ticket
             </button>
             <button onClick={() => setWin({ cost: true })}>Data</button>
+            {terminal && <button onClick={() => setWin({ terminal: true })}>Terminal</button>}
           </div>
         </nav>
 
@@ -244,7 +244,7 @@ export default function Factory() {
           {'change' in win ? (
             <Ticket key={win.change} name={win.change} tick={tick} actions={actions} tab={ticketTab} onTab={setTicketTab} />
           ) : 'station' in win && win.station === 'lab' ? (
-            <LabWindow lab={lab} />
+            <LabWindow lab={lab} onTerminal={terminal ? () => setWin({ terminal: true }) : undefined} />
           ) : 'station' in win ? (
             <StationWindow
               key={win.station}
@@ -257,6 +257,8 @@ export default function Factory() {
             />
           ) : 'cost' in win ? (
             <RunsWindow tick={tick} changes={list} />
+          ) : 'terminal' in win ? (
+            <TerminalWindow />
           ) : (
             <StartWindow tickets={tickets} ticket={win.ticket} actions={actions} onDone={() => setWin(null)} />
           )}
@@ -305,12 +307,13 @@ function Dialog(props: {
     'change' in win ? (change ? change.title || change.change : win.change)
       : 'station' in win ? STATIONS[win.station].name
       : 'cost' in win ? 'Factory data'
+      : 'terminal' in win ? 'Terminal'
       : 'Start ticket'
 
   return (
     <dialog
       ref={ref}
-      className={'change' in win ? 'win tk' : 'cost' in win ? 'win' : 'win s'}
+      className={'change' in win ? 'win tk' : 'cost' in win ? 'win' : 'terminal' in win ? 'win tm' : 'win s'}
       tabIndex={-1}
       aria-labelledby="win-title"
       // a press on the dialog itself, not on its content, is a press on the dark area around it
