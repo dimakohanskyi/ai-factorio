@@ -74,6 +74,7 @@ export function Card({ c, onClick }: { c: Summary; onClick: () => void }) {
         {stateText(c)}
         {(c.laps ?? 1) > 1 && c.status !== 'done' ? `, round ${c.laps}` : ''}
         {need && c.since ? `, ${age(c.since)}` : ''}
+        {c.inbox ? `, ${c.inbox} on the PR` : ''}
       </small>
       <i className="sg" aria-hidden="true">
         {(c.marks ?? []).map((m, i) => (

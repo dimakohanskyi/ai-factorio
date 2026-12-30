@@ -16,6 +16,7 @@ pr-projects/
     internal/run/             runner: steps, done checks, loop, budgets, state
     internal/ctx/             build ctx JSON (section 6)
     internal/sandbox/         sbx + agent CLIs (section 8)
+    internal/inbox/           comments, reviews, red checks and conflicts of open PRs (D66)
     internal/tui/             board
     pipeline.yaml             the steps (section 3)
     stores/<name>/            stores made by `factory init` (D63); gitignored, same layout as below
@@ -146,6 +147,11 @@ changes/<change>/
   ctx/<repo>.json      written by the runner before each step (section 6)
   logs/<step>[--<repo>]-r<n>.log        agent or cmd output
   state.json           runner state (owned by internal/run)
+  inbox.json           what waits on the PRs (D66), written under a lock on inbox.lock:
+                       {"items": [{id, repo, pr, kind: line|comment|review|check|conflict, author, bot, path, line, body, url,
+                       thread, version, head, status: open|sent|replied|ignored, tried, suggest: fix|reply|ignore|you, why,
+                       draft, pinged, notified}], "runs": n, "cost_usd": n, "credits": n}
+  inbox/               input and reply of the last triage: items.json, <repo>.diff, triage.json
   events.jsonl         one JSON object per line: {ts, step, repo, round, event, detail}; `wait-approve` waits, `approve` is yours
 ```
 
@@ -323,6 +329,10 @@ factory stop <change>                                       mark stopped; interr
 factory finish <change> --why ..                            mark done now (its PR was merged on GitHub); the runner also does it before each unit (D41)
 factory prune                                               free docker space in the store's sandboxes (also when a change is done, D40)
 factory accept <change> <step> --why ..                     count a failing step of the waiting unit as pass
+factory inbox [<change>]                                    one read of the open PRs; triage and a message for changes that wait (D66)
+factory fix <change> --items id,.. [--note ..] [--from s]   resume from apply (or s) with the chosen PR items in the note
+factory reply <change> --items id --text ..                 post the text on the PR, in the thread of a line comment
+factory ignore <change> --items id,..                       close PR items
 factory ctx <change> [<repo>]                               print ctx JSON
 factory try <skill> --change <c> [--repo r]                 run one agent step alone (skill testing)
 factory explore [--new [--label ..]] [--session <n>]        interactive exploration conversation in the thinker sandbox (D35): new, resume n, or the latest
@@ -332,8 +342,9 @@ factory init <name> --repo <path> [--agent claude|copilot] [--prefix P]   new st
 ```
 An edited `tickets/<id>.md` (D51): `resume` copies it into the change, records the changed lines in `answers.md` and starts again from the first step, whatever `--from` says. `approve` refuses until then. A changed `Size:` or a new repo needs a new change.
 
-`start`, `resume`, `approve`, `explore` and `lab` first run `git pull --ff-only origin <base>` in every factory.yaml repo that has `github:`, and stop if a checkout is not on `<base>` or the pull fails (not with `--fake-agent`).
+`start`, `resume`, `approve`, `fix`, `explore` and `lab` first run `git pull --ff-only origin <base>` in every factory.yaml repo that has `github:`, and stop if a checkout is not on `<base>` or the pull fails (not with `--fake-agent`).
 Global flag: `--store <name|path>`. Without it (D63): `tui` and `web` ask when there are several stores; other commands take `$AI_FACTORIO_STORE`, else the only store, else, of several, the one that the ticket prefix or ticket file (`start`) or the change name (change commands) points to, and stop if that is not exactly one. With no store: `../ai-factorio-store`.
+`factory web` and `factory tui` run `factory inbox` once a minute (output: `logs/inbox.log`). Web: `GET /api/changes` has `inbox` (open item count), the detail has `items`, `inbox_usd`, `inbox_credits`; `POST /api/changes/{name}/fix|reply|ignore` takes `{items, note, from, text}` with ids of open items only.
 `factory web` reads the lab but does not change it (D61). `GET /api/lab`: `{busy, skills, reports: [{skill, file, date}]}`, newest report first. `GET /api/lab/reports/<skill>/<name>.md`: the text of one report. Only regular `.md` files in `reports/<skill>/` are served. All other paths, hidden names and symlinks give 404, because the lab can hold passwords.
 `GET /api/runs`: `{project, runs: [{at, project, change, step, repo, round, agent, model, mode, verdict, usd, credits, seconds, input, output, cache_read, cache_write, exit}]}`, the recorded agent runs of all projects, newest first; `project` is the one of this store. No log paths are sent. No database is an empty list.
 `factory tui` opens in the mode last picked with `M` for that store (`.ai-factorio/last-mode.yaml`); `--mode` and `$AI_FACTORIO_MODE` win over it.

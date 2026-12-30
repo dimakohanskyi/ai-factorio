@@ -418,6 +418,9 @@ func (m *model) changeLines(w int) (lines []string, from, to int) {
 			c := &m.changes[i]
 			sym, sc := m.markOf(c)
 			lab, lc := m.label(c)
+			if n := len(openItems(c)); n > 0 {
+				lab += fmt.Sprintf(" · %d on PR", n)
+			}
 			sel := i == m.sel && g < 3
 			if sel {
 				from = len(lines)
@@ -566,6 +569,8 @@ func (m *model) footerKeys() []string {
 			k = append(k, "e edit")
 		}
 		return k
+	case m.modal != nil && m.modal.kind == "inbox":
+		return []string{"space choose", "f fix", "p reply", "x ignore", "esc close"}
 	case m.modal != nil:
 		return []string{"enter send", "esc cancel"}
 	case m.help:
@@ -641,6 +646,9 @@ func (m *model) actions(c *change, short bool) []string {
 	}
 	if c.st.Status != "running" && c.st.Status != "done" {
 		k = append(k, pick("r rerun", "r rerun from a step"))
+	}
+	if len(openItems(c)) > 0 {
+		k = append([]string{pick("i inbox", "i read what is new on the PR")}, k...)
 	}
 	if len(c.st.PR) > 0 {
 		k = append(k, pick("o PR", "o open the PR"))
@@ -959,6 +967,9 @@ func (m *model) right(w, h int) string {
 		fg(cDim, "budget ") + fmt.Sprintf("$%.2f", st.CostUSD) + fg(cDim, fmt.Sprintf(" of $%.0f", m.f.Budget.ChangeUSD)) + "   " +
 			fg(cDim, "credits ") + fmt.Sprintf("%.1f", st.Credits) + fg(cDim, fmt.Sprintf(" of %.0f", m.f.Budget.ChangeCredits)), ""}
 	out = append(out, m.rail(c, cw)...)
+	if items := openItems(c); len(items) > 0 {
+		out = append(out, "", fg(cPurple, fmt.Sprintf("● %d new on the PR", len(items)))+fg(cDim, " · "+clean(items[0].Title(), max(cw-30, 12))))
+	}
 	if b := m.stopBlock(c, cw); len(b) > 0 {
 		out = append(append(out, ""), b...)
 	}
@@ -1128,7 +1139,7 @@ func (m *model) helpView(w, h int) string {
 	hd := func(s string) string { return fg(cDim, s) }
 	lines := []string{hd("Move"), row("↑↓", "change"), row("tab", "next change that needs you"), row("←→", "step"), row("0 … 5", "home · board · docs · costs · archive · stats"), row("t", "board: next pane (output, events, docs, info)"), "",
 		hd("On a step"), row("enter", "full agent output in the TUI (esc: back; f follow, g/G top/end)"), row("v", "accept a failing step as pass (with why)"), row("r", "rerun from a step (with a note)"), "",
-		hd("On a change"), row("a", "approve after intake"), row("A", "answer and resume; after merge: finish"), row("x", "stop (running): kills the step now"), row("o", "open the PR(s)"), row("c", "edit its checks.yaml (build, lint, test)"), row("F", "finish: PR merged or closed, or a review"), "",
+		hd("On a change"), row("a", "approve after intake"), row("A", "answer and resume; after merge: finish"), row("x", "stop (running): kills the step now"), row("o", "open the PR(s)"), row("i", "PR inbox: fix, reply or ignore what is new on the PR"), row("c", "edit its checks.yaml (build, lint, test)"), row("F", "finish: PR merged or closed, or a review"), "",
 		hd("Store"), row("E", "edit factory.yaml (budgets, models)"), row("M", "switch mode (agents, models, sandboxes) for new changes"), row("P", "prune docker in the sandboxes"), row("R", "remove the sandboxes (frees the disk; only when idle)"), "",
 		hd("Tickets"), row("n", "write a new ticket, or start or edit one"), row("L", "explore: pick a conversation with the ticket agent"), row("N", "explore: start a new conversation"), row("X", "skill lab: try experimental skills on these repos"), "",
 		hd("Home (0)"), row("tab", "move between the changes and the menu"), row("enter", "open the change on the board, or the menu item"), row("v", "accept the selected change that needs you"), "",
@@ -1174,8 +1185,11 @@ func (m *model) repoView(w, h int) string {
 
 func (m *model) modalView(w, h int) string {
 	md := m.modal
-	if md.kind == "repos" {
+	switch md.kind {
+	case "repos":
 		return m.repoView(w, h)
+	case "inbox":
+		return m.inboxView(w, h)
 	}
 	bw := min(w-2, 78)
 	head := ""
@@ -1184,7 +1198,7 @@ func (m *model) modalView(w, h int) string {
 	}
 	var lines []string
 	title := map[string]string{"approve": "Approve", "answer": "Answer and resume", "rerun": "Rerun from a step",
-		"accept": "Accept " + md.step + " as pass", "start": "Tickets", "explore": "Exploration conversations", "mode": "Mode (now " + m.f.ModeName + ")", "explorenew": "New exploration conversation"}[md.kind]
+		"accept": "Accept " + md.step + " as pass", "start": "Tickets", "fix": "Fix from the PR", "reply": "Reply on the PR", "explore": "Exploration conversations", "mode": "Mode (now " + m.f.ModeName + ")", "explorenew": "New exploration conversation"}[md.kind]
 	if md.kind == "answer" {
 		if c := m.curChange(); c != nil && c.st.Waiting == "human" {
 			title = "Merged: finish the change"

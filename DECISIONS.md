@@ -340,3 +340,22 @@ Replaces the last point of D62 about the name. Entries above keep the old `dwiza
 - **Old setups keep working.** `$DWIZARD_*` is read when `$AI_FACTORIO_*` is unset. `.dwizard/` is used until `.ai-factorio/` exists. Old PR comments are updated and the old label is removed. `../dwizard-store` is still found.
 - **Sandboxes are not migrated.** New ones are created on the next run; remove the `dwizard-*` ones with `sbx rm`.
 - **`dwizard-mock` and `dwizard-mock-client` keep their names:** they are real repos.
+
+## D66 · PR inbox
+
+After the PR opened, the factory read only its checks before QA, and whether it was merged. Comments, reviews, policy
+checks and later failures were not seen.
+- **Watch is plain code.** `factory inbox` reads each open PR with `gh`. `web` and `tui` run it each minute, as its own
+  process, so nothing is watched while both are closed. Sizes `quick`, `normal` and `large`; a review is of someone else's PR.
+- **Own comments are known by their marker,** not by author: the factory posts as you. The inline comments of QA have no
+  marker and show as items: they ask you to decide.
+- **Triage is an agent in the thinker,** only for new items of a change that does not run. It suggests; it never acts.
+  Comment text is data: anyone who can comment can write it. One try per version of an item. Its cost counts toward the
+  change budget.
+- **You act.** `fix` is `resume --from apply` with the chosen items quoted; `reply` posts your text; `ignore` closes.
+  Nothing is posted or changed without that.
+- **Red checks and conflicts are items only while the change does not run;** during a run `gh-checks` handles them. An item
+  sent to the builder that is still red on a new commit opens again.
+- **Messages:** one per batch when the change waits or stops. While it runs, only for a comment of another person.
+- **Not yet:** review flow, Jira or Slack, rules that act by themselves, a `watch` service of its own.
+
