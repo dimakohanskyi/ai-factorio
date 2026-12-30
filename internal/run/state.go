@@ -8,6 +8,8 @@ import (
 	"time"
 )
 
+var errNoState = errors.New("no state.json: not a started change")
+
 // State is changes/<change>/state.json.
 type State struct {
 	Change    string              `json:"change"`
@@ -43,7 +45,7 @@ func newState(change, ticket string, repos []string) *State {
 func loadState(dir string) (*State, error) {
 	b, err := os.ReadFile(filepath.Join(dir, "state.json"))
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, errors.New("no state.json: not a started change")
+		return nil, errNoState
 	}
 	if err != nil {
 		return nil, err

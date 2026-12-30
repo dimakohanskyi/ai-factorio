@@ -25,6 +25,13 @@ export type Summary = {
   queued?: boolean // waits for a QA slot
   laps: number
   since: string // when it began to wait or run in this step
+  inbox?: number // PR items that wait for you
+}
+
+// One thing on a PR (internal/inbox).
+export type Item = {
+  id: string; repo: string; pr: number; kind: 'line' | 'comment' | 'review' | 'check' | 'conflict'; author?: string
+  path?: string; line?: number; body: string; url?: string; suggest?: 'fix' | 'reply' | 'ignore' | 'you'; why?: string; draft?: string
 }
 
 export type Step = {
@@ -57,7 +64,7 @@ export type Run = {
 export type TicketDoc = { id: string; title: string; goal: string; criteria: string[] }
 
 // On Detail, runs is the history (Run[]), not Summary's <step>--<repo> -> last round map.
-export type Detail = Omit<Summary, 'runs'> & { steps: Step[]; events: Event[] | null; runs: Run[]; doc: TicketDoc }
+export type Detail = Omit<Summary, 'runs'> & { steps: Step[]; events: Event[] | null; runs: Run[]; doc: TicketDoc; items: Item[]; inbox_usd: number; inbox_credits: number }
 
 export type CostRow = { step: string; cost_usd: number; credits: number; rework_usd: number; rework_credits: number }
 export type Costs = { today: CostRow[]; all: CostRow[] } // GET /api/costs

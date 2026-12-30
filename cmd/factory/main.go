@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -31,6 +32,10 @@ const usage = `usage:
   factory stop <change>
   factory finish <change> --why ..  mark it done now, for example when its PR is merged
   factory accept <change> <step> --why ..
+  factory inbox [<change>]         read the open PRs: comments, reviews, red checks (web and tui do it each minute)
+  factory fix <change> --items id,.. [--note ..] [--from <step>]   send PR items back to the builder
+  factory reply <change> --items id --text ..   answer a PR item on GitHub
+  factory ignore <change> --items id,..
   factory ctx <change> [<repo>]
   factory try <skill> --change <c> [--repo r]
   factory explore [--new [--label ..]] [--session <n>]
@@ -66,6 +71,8 @@ func run1(args []string) error {
 	from := fs.String("from", "", "restart at this step")
 	answer := fs.String("answer", "", "answer for the next agent step")
 	why := fs.String("why", "", "why you accept a failing step as pass")
+	items := fs.String("items", "", "fix, reply, ignore: ids of PR items")
+	text := fs.String("text", "", "reply: the text to post")
 	fresh := fs.Bool("new", false, "explore: start a new conversation")
 	label := fs.String("label", "", "explore: topic of a new conversation")
 	addr := fs.String("addr", "127.0.0.1:7070", "web: listen address")
@@ -157,7 +164,7 @@ func run1(args []string) error {
 	defer stop()
 
 	switch cmd { // planning and explore agents read the local checkouts, so bring them up to date first
-	case "start", "resume", "approve", "explore", "lab":
+	case "start", "resume", "approve", "fix", "explore", "lab":
 		if !*fake {
 			if err := syncRepos(ctx, sandbox.Host.Repos); err != nil {
 				return err
@@ -171,7 +178,34 @@ func run1(args []string) error {
 		}
 		return nil
 	}
+	var ids []string
+	if *items != "" {
+		ids = strings.Split(*items, ",")
+	}
 	switch cmd {
+	case "inbox":
+		err := r.Watch(ctx, arg(0))
+		if arg(0) != "" {
+			s, terr := r.InboxText(arg(0))
+			fmt.Print(s)
+			err = errors.Join(err, terr)
+		}
+		return err
+	case "fix":
+		if err := need("change"); err != nil {
+			return err
+		}
+		return r.Fix(ctx, arg(0), ids, *from, *note)
+	case "reply":
+		if err := need("change"); err != nil {
+			return err
+		}
+		return r.Reply(ctx, arg(0), ids, *text)
+	case "ignore":
+		if err := need("change"); err != nil {
+			return err
+		}
+		return r.Ignore(arg(0), ids)
 	case "start":
 		if err := need("ticket-id"); err != nil {
 			return err

@@ -119,3 +119,26 @@ func TestChanges(t *testing.T) {
 		t.Errorf("doc: %d %q", w.Code, w.Body)
 	}
 }
+
+func TestInboxAPI(t *testing.T) {
+	s := newServer(t)
+	p := filepath.Join(s.F.Dir, "changes", "delete-a-note", "inbox.json")
+	if err := os.WriteFile(p, []byte(`{"items":[{"id":"ic1","kind":"comment","body":"why?","status":"open"},{"id":"ic2","status":"ignored"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w := do(t, s, "GET", "/api/changes/delete-a-note", nil)
+	var d struct {
+		Inbox int
+		Items []struct{ ID string }
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &d); err != nil || d.Inbox != 1 || len(d.Items) != 1 || d.Items[0].ID != "ic1" {
+		t.Fatalf("detail: %v %+v", err, d)
+	}
+	token := map[string]string{"X-Factory-Token": "secret"}
+	// no items in the body: refused before a process starts
+	for _, verb := range []string{"fix", "reply", "ignore"} {
+		if w := do(t, s, "POST", "/api/changes/delete-a-note/"+verb, token); w.Code != http.StatusBadRequest {
+			t.Errorf("%s: got %d", verb, w.Code)
+		}
+	}
+}

@@ -20,6 +20,7 @@ import (
 
 	"ai-factorio/internal/config"
 	cj "ai-factorio/internal/ctx"
+	"ai-factorio/internal/inbox"
 	"ai-factorio/internal/run"
 	"ai-factorio/internal/sandbox"
 )
@@ -53,6 +54,7 @@ type change struct {
 	st     run.State
 	res    map[string]run.Result // <step>[--<repo>] -> result of its last round
 	events []event
+	box    inbox.Inbox // what waits on its PRs
 	// gone: state.json says running, but no runner works on it (its process died: crash, full disk,
 	// closed terminal). reload shows it as waiting "gone" so it lands in NEEDS YOU with r and A.
 	gone bool
@@ -81,6 +83,9 @@ type modal struct {
 	chosen map[string]bool
 	// explore: the conversation number of each list row
 	nums []int
+	// inbox: step is the change; fix and reply: the items, and for fix the step to run from
+	ids  []string
+	from string
 }
 
 type model struct {
@@ -114,6 +119,9 @@ type model struct {
 	prs    map[string]string // change -> "merged" | "closed" when its PRs are, on GitHub (pollPRs)
 	prAt   time.Time
 	prBusy bool
+
+	boxAt   time.Time // the last `factory inbox` run (pollInbox)
+	boxBusy bool
 
 	sbx     map[string]string // sandbox name -> status
 	sbxOK   bool
@@ -261,6 +269,7 @@ func loadChange(dir string) (change, error) {
 	if err := json.Unmarshal(b, &c.st); err != nil {
 		return c, err
 	}
+	c.box, _ = inbox.Load(dir)
 	c.res = map[string]run.Result{}
 	for name, round := range c.st.Runs {
 		var r run.Result
@@ -449,7 +458,7 @@ type sbxMsg struct {
 
 func every() tea.Cmd { return tea.Tick(time.Second, func(time.Time) tea.Msg { return tick{} }) }
 
-func (m *model) Init() tea.Cmd { return tea.Batch(every(), m.pollSbx(), m.pollPRs()) }
+func (m *model) Init() tea.Cmd { return tea.Batch(every(), m.pollSbx(), m.pollPRs(), m.pollInbox()) }
 
 // pollPRs asks GitHub, at most every 60 s, whether the PRs of the active changes are merged or closed:
 // a PR merged by hand before the pipeline's merge step leaves the change waiting at an old step.
@@ -528,12 +537,15 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.frame++
 		m.reload()
 		m.refreshLog()
-		return m, tea.Batch(every(), m.pollSbx(), m.pollPRs())
+		return m, tea.Batch(every(), m.pollSbx(), m.pollPRs(), m.pollInbox())
 	case prMsg:
 		m.prBusy = false
 		if msg != nil {
 			m.prs = msg
 		}
+	case inboxMsg:
+		m.boxBusy = false
+		m.reload()
 	case sbxMsg:
 		m.sbxBusy, m.sbx, m.sbxOK = false, msg.st, msg.ok
 	case done:
@@ -735,7 +747,7 @@ func (m *model) key(k string) tea.Cmd {
 		}
 	}
 	c := m.curChange()
-	if c == nil || m.screen != 1 && !(m.screen == 0 && k == "v") { // home: v accepts the selected change
+	if c == nil || m.screen != 1 && !(m.screen == 0 && (k == "v" || k == "i")) { // home: v accepts, i opens the PR inbox
 		return nil
 	}
 	switch k {
@@ -783,6 +795,8 @@ func (m *model) key(k string) tea.Cmd {
 		}
 	case "o":
 		return m.openPRs(c)
+	case "i":
+		m.openInbox(c)
 	case "F":
 		if why := m.finishWhy(c); why != "" {
 			return m.act("finish", "--why", why)
@@ -874,8 +888,11 @@ func (m *model) repoKey(k tea.KeyMsg) tea.Cmd {
 
 func (m *model) modalKey(k tea.KeyMsg) tea.Cmd {
 	md := m.modal
-	if md.kind == "repos" {
+	switch md.kind {
+	case "repos":
 		return m.repoKey(k)
+	case "inbox":
+		return m.inboxKey(k)
 	}
 	switch k.String() {
 	case "esc", "ctrl+c":
@@ -894,6 +911,19 @@ func (m *model) modalKey(k tea.KeyMsg) tea.Cmd {
 		m.modal = nil
 		t := strings.TrimSpace(md.text)
 		switch md.kind {
+		case "fix":
+			args := []string{"--items", strings.Join(md.ids, ","), "--note", t}
+			if md.from != "" {
+				args = append(args, "--from", md.from)
+			}
+			return m.run("fix", append([]string{md.step}, args...)...)
+		case "reply":
+			if t == "" {
+				m.warn("write a reply first")
+				m.modal = md
+				return nil
+			}
+			return m.run("reply", md.step, "--items", md.ids[0], "--text", t)
 		case "approve":
 			return m.act("approve", "--note", t)
 		case "answer":
@@ -1127,6 +1157,10 @@ func (m *model) openPRs(c *change) tea.Cmd {
 		m.warn("no PR yet")
 		return nil
 	}
+	return m.openURL(urls...)
+}
+
+func (m *model) openURL(urls ...string) tea.Cmd {
 	return func() tea.Msg {
 		if err := exec.Command("open", urls...).Run(); err != nil {
 			return done{"open: " + err.Error(), true}

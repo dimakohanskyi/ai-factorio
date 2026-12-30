@@ -12,6 +12,7 @@ Each box is a ticket. It moves through the machines: plan, code, tests, QA. If Q
 - **Independent QA.** A second agent runs the program and proves each acceptance criterion. The agent that writes the code does not judge it.
 - **Automatic repair.** Failed tests, GitHub checks or QA send the work back, 3 times at most. Then the factory asks you.
 - **You decide.** Nothing starts without your approval, and the factory never merges.
+- **Nothing missed on the PR.** Comments, reviews and red checks come to you: fix, reply or ignore.
 - **Safe sandboxes.** Agents run in `sbx` sandboxes, not directly on your computer. Network rules block pushes from the planner and from QA.
 - **Cost limits.** You set a limit for each agent run and for each ticket. You see the cost of every step.
 - **Any project.** Your repos, tools, rules and models live in your own project folder, the *store*. The factory code has no project settings.

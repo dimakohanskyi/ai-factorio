@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { enc, getJSON, getText, type Detail, type Run } from './api'
 import { agentLines } from './Board'
+import { Inbox } from './Inbox'
 import { Bars } from './Windows'
 import { age, changePath, dur, num, stepName, usd, type Actions } from './ui'
 import './ticket.css'
@@ -84,6 +85,7 @@ export function Ticket({ name, tick, actions, tab, onTab }: { name: string; tick
 
       <div {...panel('summary')}>
         <Ask d={d} actions={actions}>
+          <Inbox d={d} actions={actions} />
           {doc?.goal && <p className="text">{doc.goal}</p>}
           <p className="meta">
             <span>{size[0].toUpperCase() + size.slice(1)}</span>

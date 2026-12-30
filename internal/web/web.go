@@ -25,6 +25,7 @@ import (
 
 	"ai-factorio/internal/config"
 	cj "ai-factorio/internal/ctx"
+	"ai-factorio/internal/inbox"
 	"ai-factorio/internal/run"
 	ui "ai-factorio/web"
 )
@@ -52,7 +53,28 @@ func Run(f *config.Factory, p *config.Pipeline, cli []string, lab, addr string) 
 		return err
 	}
 	fmt.Printf("factory web: store %s\nopen http://%s/?token=%s\n", f.Dir, ln.Addr(), s.Token)
+	go s.watch()
 	return http.Serve(ln, s.Handler())
+}
+
+// watch reads the open PRs once a minute. It is the CLI itself, as every action: a runner or an agent
+// it needs does not end with the server.
+func (s *Server) watch() {
+	logPath := filepath.Join(s.F.Dir, "logs", "inbox.log")
+	for ; ; time.Sleep(time.Minute) {
+		if err := os.MkdirAll(filepath.Dir(logPath), 0o755); err != nil {
+			continue
+		}
+		out, err := os.Create(logPath)
+		if err != nil {
+			continue
+		}
+		cmd := exec.Command(s.CLI[0], append([]string{"inbox"}, s.CLI[1:]...)...)
+		cmd.Stdout, cmd.Stderr = out, out
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		_ = cmd.Run() // the reason of a failure is in the log
+		out.Close()
+	}
 }
 
 // Handler is the whole HTTP surface.
@@ -140,14 +162,18 @@ type summary struct {
 	Queued bool      `json:"queued,omitempty"`
 	Laps   int       `json:"laps"`
 	Since  time.Time `json:"since"` // when it began to wait or run in this step
+	Inbox  int       `json:"inbox"` // PR items that wait for you
 }
 
 type detail struct {
 	summary
-	Steps  []step      `json:"steps"`
-	Events []run.Event `json:"events"`
-	Runs   []stepRun   `json:"runs"` // hides State.Runs (the last round per step) in the JSON
-	Doc    ticketDoc   `json:"doc"`
+	Steps  []step       `json:"steps"`
+	Events []run.Event  `json:"events"`
+	Runs   []stepRun    `json:"runs"` // hides State.Runs (the last round per step) in the JSON
+	Doc    ticketDoc    `json:"doc"`
+	Items  []inbox.Item `json:"items"`     // the open PR items
+	BoxUSD float64      `json:"inbox_usd"` // what their triage cost
+	BoxCr  float64      `json:"inbox_credits"`
 }
 
 func (s *Server) dir(name string) string { return filepath.Join(s.F.Dir, "changes", name) }
@@ -185,6 +211,12 @@ func (s *Server) load(name string) (*detail, error) {
 			d.PRs = append(d.PRs, fmt.Sprintf("https://github.com/%s/pull/%d", gh, n))
 		}
 	}
+	box, _ := inbox.Load(s.dir(name))
+	d.Items, d.BoxUSD, d.BoxCr = []inbox.Item{}, box.CostUSD, box.Credits
+	if d.Status != "done" {
+		d.Items = append(d.Items, box.Open()...)
+	}
+	d.Inbox = len(d.Items)
 	d.Events, _ = run.ReadEvents(s.dir(name))
 	d.Last = d.Events[max(len(d.Events)-5, 0):]
 	d.Runs, d.Laps = history(s.dir(name), d.Events, d.Status == "running")
@@ -454,7 +486,7 @@ func (s *Server) stamps() map[string]string {
 	ents, _ := os.ReadDir(filepath.Join(s.F.Dir, "changes"))
 	for _, e := range ents {
 		var v string
-		for _, f := range []string{"state.json", "events.jsonl"} {
+		for _, f := range []string{"state.json", "events.jsonl", "inbox.json"} {
 			if fi, err := os.Stat(filepath.Join(s.dir(e.Name()), f)); err == nil {
 				v += fmt.Sprintf("%d/%d ", fi.ModTime().UnixNano(), fi.Size())
 			}
@@ -476,6 +508,8 @@ type body struct {
 	Why    string   `json:"why"`
 	Ticket string   `json:"ticket"`
 	Repos  []string `json:"repos"`
+	Items  []string `json:"items"` // PR items of fix, reply, ignore
+	Text   string   `json:"text"`  // the reply to post
 }
 
 func readBody(r *http.Request) (body, error) {
@@ -519,6 +553,29 @@ func (s *Server) action(w http.ResponseWriter, r *http.Request) {
 		}
 		args = append(args, b.Step, "--why", b.Why)
 	case "stop":
+	case "fix", "reply", "ignore":
+		open := func(id string) bool {
+			return slices.ContainsFunc(d.Items, func(it inbox.Item) bool { return it.ID == id })
+		}
+		if len(b.Items) == 0 || slices.ContainsFunc(b.Items, func(id string) bool { return !open(id) }) {
+			http.Error(w, verb+": needs open PR items of the change", http.StatusBadRequest)
+			return
+		}
+		args = append(args, "--items", strings.Join(b.Items, ","))
+		switch verb {
+		case "fix":
+			if b.From != "" && !hasStep(b.From) {
+				http.Error(w, "fix: unknown step "+b.From, http.StatusBadRequest)
+				return
+			}
+			args = append(args, "--from", b.From, "--note", b.Note)
+		case "reply":
+			if len(b.Items) != 1 || strings.TrimSpace(b.Text) == "" {
+				http.Error(w, "reply: one item and a text", http.StatusBadRequest)
+				return
+			}
+			args = append(args, "--text", b.Text)
+		}
 	default:
 		http.Error(w, "unknown action "+verb, http.StatusBadRequest)
 		return
