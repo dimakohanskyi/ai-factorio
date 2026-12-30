@@ -91,7 +91,6 @@ export type Actions = ReturnType<typeof useActions>
 export function useActions() {
   const [busy, setBusy] = useState<Record<string, string>>({})
   const [flash, setFlash] = useState<Flash | null>(null)
-  const [hasToken] = useState(() => !!sessionStorage.getItem('factory-token'))
   useEffect(() => {
     if (!flash || flash.bad) return
     const t = setTimeout(() => setFlash(null), 8000)
@@ -99,10 +98,9 @@ export function useActions() {
   }, [flash])
   const free = (key: string) => setBusy(({ [key]: _, ...rest }) => rest)
   return {
-    hasToken,
     flash,
     /** A button is off until the state (sig) changes, or 10 seconds, so a double click starts one run. */
-    off: (key: string, sig: string) => !hasToken || busy[key] === sig,
+    off: (key: string, sig: string) => busy[key] === sig,
     async run(key: string, sig: string, path: string, body?: object) {
       setBusy((b) => ({ ...b, [key]: sig }))
       setFlash(null)

@@ -359,3 +359,14 @@ checks and later failures were not seen.
 - **Messages:** one per batch when the change waits or stops. While it runs, only for a comment of another person.
 - **Not yet:** review flow, Jira or Slack, rules that act by themselves, a `watch` service of its own.
 
+## D67 · A login, and a terminal in the page
+
+The factory moves to a server without SSH access. `explore`, `lab` and the setup need a terminal there.
+- **ttyd and tmux, not our own terminal.** Both exist and are small. ttyd shows the shell, tmux keeps it when the page closes.
+- **A full shell, off by default.** `--terminal` turns it on. A fixed list of commands was refused: you want what you have locally.
+- **One door.** ttyd listens on a Unix socket in a private folder; `factory web` passes `/terminal/` on after its login and
+  Origin checks. Other sites cannot show the page in a frame.
+- **Reads need the login too.** Before, tickets, logs and costs were open to anyone who reached the port.
+- **The token can be fixed** (`AI_FACTORIO_WEB_TOKEN`), because nobody sees the printed link on a server. Child processes do not get it.
+- **`--host` names the public host,** so the check against foreign host names stays on behind a proxy.
+- **Not yet:** separate users, roles, a record of who typed what, a limit on login tries. Everyone with the token shares one session.

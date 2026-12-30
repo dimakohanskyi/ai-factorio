@@ -64,6 +64,9 @@ func do(t *testing.T, s *Server, method, path string, hdr map[string]string) *ht
 	t.Helper()
 	req := httptest.NewRequest(method, path, strings.NewReader(""))
 	req.Host = "127.0.0.1:7070"
+	if _, ok := hdr["Cookie"]; !ok { // logged in, if the test does not say otherwise
+		req.AddCookie(&http.Cookie{Name: s.cookieName(), Value: s.cookieValue()})
+	}
 	for k, v := range hdr {
 		if k == "Host" {
 			req.Host = v

@@ -48,7 +48,8 @@ const usage = `usage:
   factory lab                      try experimental skills (lab/<store>/) on this store's repos, in their own sandbox
   factory prune                    free docker space in this store's sandboxes (also runs when a change is done)
   factory tui
-  factory web [--addr 127.0.0.1:7070]   local web page over the store
+  factory web [--addr 127.0.0.1:7070] [--host factory.example.com] [--terminal]
+                                   web page over the store; --terminal adds a shell on this machine (needs ttyd and tmux)
 global flags (any position): --store <name|path>  --mode <name>  --pipeline <path>  --fake-agent`
 
 func main() {
@@ -82,6 +83,8 @@ func run1(args []string) error {
 	fresh := fs.Bool("new", false, "explore: start a new conversation")
 	label := fs.String("label", "", "explore: topic of a new conversation")
 	addr := fs.String("addr", "127.0.0.1:7070", "web: listen address")
+	host := fs.String("host", "", "web: public host name, when an HTTPS proxy is in front")
+	terminal := fs.Bool("terminal", false, "web: a shell on this machine in the page")
 	session := fs.Int("session", 0, "explore: resume this conversation (default: the latest)")
 	pos, err := parseAnywhere(fs, args[1:])
 	if err != nil {
@@ -293,7 +296,7 @@ func run1(args []string) error {
 			cli = append(cli, "--fake-agent")
 		}
 		if cmd == "web" {
-			return web.Run(f, p, cli, labDir(f.Dir), *addr)
+			return web.Run(f, p, cli, labDir(f.Dir), web.Options{Addr: *addr, Host: *host, Terminal: *terminal})
 		}
 		return tui.Run(f, p, cli)
 	}

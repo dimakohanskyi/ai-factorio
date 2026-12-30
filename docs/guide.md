@@ -239,11 +239,11 @@ Every phase reads `answers.md`. They stay in the store, not in the PR comment (D
   A box that a check sends back takes the red belt of its row. While it is in repair, its tooltip says which check sent it back and why.
   A box label is the ticket id. A place shows the longest wait first and counts the rest as `+N`.
 - **The Lab** has its own platform, with no belt. Its lights and machines are on only while a `factory lab` session runs.
-  A click shows its skills, its reports and the command. The page is read only here: a session needs a terminal.
+  A click shows its skills, its reports and the command. The page is read only here: a session needs a terminal, the one of the page or your own.
 - **Camera.** Drag: turn. Right drag, `W A S D` or arrows: move. Mouse wheel: zoom. `0`: full view.
 - **The Control room** stands below the Lab. A click opens the factory data: all recorded runs of all projects in one table.
   Filter by period, project and unit, group by step, model, ticket or project, and click a name to see its single runs.
-- **The dock** at the bottom: Needs you, In work and Merged (with search) open a list of tickets. Start ticket and Data are next to them.
+- **The dock** at the bottom: Needs you, In work and Merged (with search) open a list of tickets. Start ticket, Data and Terminal (with `--terminal`) are next to them.
 - **A ticket window** has four tabs: Summary (the question and your actions first), Steps (each run and its log), Files, Activity.
 - The map needs WebGL. Without it, the lists and windows still work. The page loads nothing from the internet.
 
@@ -252,10 +252,59 @@ make web && make build                        # web/dist needs Node once; go bui
 ./bin/factory web [--addr 127.0.0.1:7070]     # prints: open http://127.0.0.1:7070/?token=…
 ```
 
-- It listens on `127.0.0.1` by default. From another machine, use an SSH tunnel, not `--addr 0.0.0.0`.
-- Every action (POST) needs the token from the printed URL. The page keeps it for the browser tab.
+- It listens on `127.0.0.1` by default. From another machine, use an HTTPS proxy (see "On a server") or an SSH tunnel, not `--addr 0.0.0.0`.
+- You log in once per browser: open the printed link, or type the token. The login is a cookie for 30 days. Without it the page shows
+  nothing of the store. Every action (POST) also needs the token; the page adds it. A script sends the header `X-Factory-Token`.
+- The token is random at each start. To keep it, set `AI_FACTORIO_WEB_TOKEN` (at least 20 characters, `openssl rand -hex 24`). A new token ends all logins.
 - Live updates: the page listens on `/api/stream` (server-sent events; the server checks the store every second).
 - Dev: `./bin/factory web` in one terminal, `cd web && npm run dev` in another (Vite proxies `/api`).
+
+### Terminal in the page
+
+`./bin/factory web --terminal` adds a **Terminal** button to the dock: a shell on the machine of the factory, for `factory explore`,
+`factory lab`, `gh`, `git` and the rest (D67). It needs `ttyd` and `tmux` (macOS: `brew install ttyd tmux`).
+
+- The shell opens in the factory folder, with `factory` on `PATH` and `AI_FACTORIO_STORE` set to the store of the page.
+- Close the window, the tab or the laptop: the session keeps running, and the button opens it again, also from another device.
+  A restart of `factory web` does not end it. A reboot does; `factory explore` can then continue its last conversation.
+- The mouse wheel scrolls back, `q` returns. To copy, hold Shift (Option on a Mac) and select.
+- From your own terminal: `tmux -L ai-factorio attach`.
+- **Everyone with the token has a full shell** with your logins and keys, all in the same session. Without the flag there is no shell.
+
+### On a server
+
+For a machine that you cannot reach with SSH. The factory runs on the machine itself, not in the Docker image, with an HTTPS proxy in front.
+First check that `sbx version` and one sandbox work there: sandboxes are small virtual machines, so the server must allow virtualization.
+
+`/etc/systemd/system/factory.service`:
+
+```ini
+[Service]
+User=factory
+WorkingDirectory=/home/factory/ai-factorio
+# AI_FACTORIO_WEB_TOKEN=...   (chmod 600)
+EnvironmentFile=/etc/factory.env
+ExecStart=/home/factory/ai-factorio/bin/factory web --terminal --host factory.example.com --store my-app
+Restart=always
+# a restart of the page must not kill tmux and running agents
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target
+```
+
+The user needs a login shell. Set `Environment=PATH=...` if `sbx`, `gh`, `ttyd` or `tmux` are not in the default `PATH` of systemd.
+
+`Caddyfile` (gets the certificate by itself, and passes the host name and WebSocket on):
+
+```
+factory.example.com {
+	reverse_proxy 127.0.0.1:7070
+}
+```
+
+- `--host` allows this one name; requests for other names are refused. Another proxy must keep the `Host` header, set `X-Forwarded-Proto` and pass WebSocket on.
+- If the proxy can also ask for your company login or limit the addresses, use that: the token is the only lock of the factory itself.
 
 ### Web page in Docker
 
@@ -272,7 +321,7 @@ docker logs <container>                       # the line with ?token=…; open i
   so they do not work in the container. Run them from the host (`./bin/factory` or `make tui`).
 - The store is mounted read-only (`:ro`). The image runs as a non-root user.
 - Publish the port on `127.0.0.1` only: in the container the server listens on all interfaces, so the
-  loopback Host check is off, and only the token protects the actions.
+  loopback Host check is off, and only the login protects the page. `--terminal` does not work in the image.
 
 ## How a step works
 

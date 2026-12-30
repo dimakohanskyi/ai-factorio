@@ -255,7 +255,6 @@ function Ask({ d, actions, children }: { d: Detail; actions: Actions; children: 
           </div>
         </div>
       )}
-      {d.status !== 'done' && !actions.hasToken && <p>Actions are off. Open the link that factory web prints.</p>}
       {children}
       {(stopped || d.status === 'running') && (
         <details className="more">

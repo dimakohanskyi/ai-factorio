@@ -4,17 +4,16 @@ package web
 
 import (
 	"bytes"
-	"crypto/rand"
-	"crypto/subtle"
-	"encoding/hex"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -36,25 +35,62 @@ type Server struct {
 	P      *config.Pipeline
 	CLI    []string // argv that runs this factory with the same --store/--pipeline flags
 	Lab    string   // the skill lab folder of this store (D47)
-	Token  string   // every POST must carry it in X-Factory-Token
+	Token  string   // the login: a page gets a cookie for it, every POST must carry it in X-Factory-Token
 	Assets fs.FS    // the built page (web/dist); nil or without index.html serves a hint
+
+	Host     string       // public host name behind a proxy; empty: none
+	Terminal http.Handler // serves /terminal/; nil: off
 }
 
-// Run serves on addr until the process ends.
-func Run(f *config.Factory, p *config.Pipeline, cli []string, lab, addr string) error {
-	b := make([]byte, 16)
-	if _, err := rand.Read(b); err != nil {
-		return err
+// Options are the flags of `factory web`.
+type Options struct {
+	Addr     string
+	Host     string // --host
+	Terminal bool   // --terminal
+}
+
+// Run serves until an interrupt or SIGTERM.
+func Run(f *config.Factory, p *config.Pipeline, cli []string, lab string, o Options) error {
+	if o.Host != "" && (strings.ContainsAny(o.Host, "/: ") || loopbackHost(o.Host)) {
+		return fmt.Errorf("web: --host is a public name only, for example factory.example.com, not %q", o.Host)
 	}
-	dist, _ := fs.Sub(ui.Dist, "dist")
-	s := &Server{F: f, P: p, CLI: cli, Lab: lab, Token: hex.EncodeToString(b), Assets: dist}
-	ln, err := net.Listen("tcp", addr)
+	token, given, err := takeToken()
 	if err != nil {
 		return err
 	}
-	fmt.Printf("factory web: store %s\nopen http://%s/?token=%s\n", f.Dir, ln.Addr(), s.Token)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	dist, _ := fs.Sub(ui.Dist, "dist")
+	s := &Server{F: f, P: p, CLI: cli, Lab: lab, Token: token, Assets: dist, Host: o.Host}
+	ln, err := net.Listen("tcp", o.Addr)
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
+	if o.Terminal {
+		h, done, err := startTerminal(ctx, f.Dir, cli[0])
+		if err != nil {
+			return err
+		}
+		s.Terminal = h
+		defer func() { stop(); <-done }()
+	}
+	base := "http://" + ln.Addr().String()
+	if o.Host != "" {
+		base = "https://" + o.Host
+	}
+	if given {
+		fmt.Printf("factory web: store %s\nopen %s/ and log in with your AI_FACTORIO_WEB_TOKEN\n", f.Dir, base)
+	} else {
+		fmt.Printf("factory web: store %s\nopen %s/?token=%s\n", f.Dir, base, token)
+	}
 	go s.watch()
-	return http.Serve(ln, s.Handler())
+	srv := &http.Server{Handler: s.Handler()}
+	go func() { <-ctx.Done(); srv.Close() }()
+	if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }
 
 // watch reads the open PRs once a minute. It is the CLI itself, as every action: a runner or an agent
@@ -77,64 +113,35 @@ func (s *Server) watch() {
 	}
 }
 
-// Handler is the whole HTTP surface.
+// Handler is the whole HTTP surface. Only the built page and the login are open.
 func (s *Server) Handler() http.Handler {
+	api := http.NewServeMux()
+	api.HandleFunc("GET /api/store", s.store)
+	api.HandleFunc("GET /api/changes", s.list)
+	api.HandleFunc("GET /api/changes/{name}", s.detail)
+	api.HandleFunc("GET /api/changes/{name}/log/{step}", s.log)
+	api.HandleFunc("GET /api/changes/{name}/docs", s.docs)
+	api.HandleFunc("GET /api/changes/{name}/docs/{file...}", s.doc)
+	api.HandleFunc("GET /api/tickets", s.tickets)
+	api.HandleFunc("GET /api/costs", s.costs)
+	api.HandleFunc("GET /api/runs", s.runs)
+	api.HandleFunc("GET /api/lab", s.lab)
+	api.HandleFunc("GET /api/lab/reports/{file...}", s.labReport)
+	api.HandleFunc("GET /api/stream", s.stream)
+	api.HandleFunc("POST /api/changes/{name}/{verb}", s.action)
+	api.HandleFunc("POST /api/start", s.start)
+	api.HandleFunc("GET /api/session", s.session)
+
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/store", s.store)
-	mux.HandleFunc("GET /api/changes", s.list)
-	mux.HandleFunc("GET /api/changes/{name}", s.detail)
-	mux.HandleFunc("GET /api/changes/{name}/log/{step}", s.log)
-	mux.HandleFunc("GET /api/changes/{name}/docs", s.docs)
-	mux.HandleFunc("GET /api/changes/{name}/docs/{file...}", s.doc)
-	mux.HandleFunc("GET /api/tickets", s.tickets)
-	mux.HandleFunc("GET /api/costs", s.costs)
-	mux.HandleFunc("GET /api/runs", s.runs)
-	mux.HandleFunc("GET /api/lab", s.lab)
-	mux.HandleFunc("GET /api/lab/reports/{file...}", s.labReport)
-	mux.HandleFunc("GET /api/stream", s.stream)
-	mux.HandleFunc("POST /api/changes/{name}/{verb}", s.action)
-	mux.HandleFunc("POST /api/start", s.start)
-	mux.HandleFunc("GET /api/", func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) })
-	mux.HandleFunc("GET /", s.page)
-	return s.guard(mux)
-}
-
-// guard: no other site may drive the factory. Host must be loopback when we listen on loopback
-// (DNS rebinding), a POST needs the token, and Origin, when sent, must be this host.
-func (s *Server) guard(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if isLoopback(r.Context().Value(http.LocalAddrContextKey)) && !loopbackHost(r.Host) {
-			http.Error(w, "forbidden host", http.StatusForbidden)
-			return
-		}
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			if o := r.Header.Get("Origin"); o != "" {
-				if u, err := url.Parse(o); err != nil || u.Host != r.Host {
-					http.Error(w, "forbidden origin", http.StatusForbidden)
-					return
-				}
-			}
-			if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Factory-Token")), []byte(s.Token)) != 1 {
-				http.Error(w, "missing or wrong token", http.StatusForbidden)
-				return
-			}
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
-func loopbackHost(hostport string) bool {
-	host, _, err := net.SplitHostPort(hostport)
-	if err != nil {
-		host = hostport
+	mux.Handle("/api/", s.auth(api))
+	mux.HandleFunc("POST /api/login", s.login)
+	term := s.Terminal
+	if term == nil {
+		term = http.NotFoundHandler()
 	}
-	ip := net.ParseIP(host)
-	return host == "localhost" || (ip != nil && ip.IsLoopback())
-}
-
-func isLoopback(a any) bool {
-	ta, ok := a.(*net.TCPAddr)
-	return !ok || ta.IP.IsLoopback() // ponytail: unknown (tests) counts as loopback, the strict side
+	mux.Handle(terminalPath+"/", s.auth(term))
+	mux.HandleFunc("/", s.page)
+	return s.guard(mux)
 }
 
 // ── Reading the store ───────────────────────────────────────────────────────
@@ -637,6 +644,10 @@ func (s *Server) spawn(w http.ResponseWriter, verb string, args ...string) {
 
 // page serves the built SPA; unknown paths get index.html.
 func (s *Server) page(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	if s.Assets == nil {
 		http.Error(w, "web page not built: run make web, then make build", http.StatusNotFound)
 		return

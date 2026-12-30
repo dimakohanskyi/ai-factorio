@@ -135,6 +135,17 @@
   .row.tight { margin: 0 0 var(--g2); }
   .pair { display: inline-flex; flex-wrap: wrap; gap: 2px; }
 
+  /* ── terminal and login ── */
+  .win.tm { width: calc(100% - 24px); }
+  .tm .body { display: block; }
+  .term { display: grid; gap: var(--g1); }
+  .term iframe { width: 100%; height: calc(100dvh - 112px); border: 0; background: var(--inset); }
+  .term p { margin: 0; }
+  .login { display: grid; gap: var(--g2); width: min(var(--win-s), 100% - 24px); margin: 20vh auto 0; padding: var(--g3); background: var(--bg);
+    box-shadow: 0 0 0 1px var(--line), 0 8px 24px #000a; }
+  .login :is(h1, p) { margin: 0; }
+  .login h1 { font-size: var(--t3); }
+
   .scroll { overflow-x: auto; }
   dl { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: var(--g1) var(--g2); margin: 0; }
   dt { color: var(--soft); }

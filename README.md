@@ -126,6 +126,7 @@ A load balancer needs a small endpoint to see that the service answers.
 ```bash
 ./bin/factory web        # the map: open the address that it prints
 ./bin/factory tui        # or the terminal
+./bin/factory web --terminal   # the map with a shell in it, also for a server (docs/guide.md, "On a server")
 ```
 
 Start the ticket there, or run `./bin/factory start APP-1`. The first run is slower, because it creates the sandboxes.

@@ -132,8 +132,8 @@ export function StationWindow(props: {
   )
 }
 
-/** The skill lab, read only: a session needs a terminal, so the page gives the command. */
-export function LabWindow({ lab }: { lab: Lab | null }) {
+/** The skill lab, read only: a session needs a terminal, so the page gives the command. onTerminal: the server has one. */
+export function LabWindow({ lab, onTerminal }: { lab: Lab | null; onTerminal?: () => void }) {
   const [file, setFile] = useState('')
   const [text, setText] = useState('')
   const [copied, setCopied] = useState(false)
@@ -173,6 +173,11 @@ export function LabWindow({ lab }: { lab: Lab | null }) {
               {copied ? 'Copied' : 'Copy'}
             </button>
           )}
+          {onTerminal && (
+            <button className="b" onClick={onTerminal}>
+              Open terminal
+            </button>
+          )}
         </div>
       </div>
       <div className="in">
@@ -191,6 +196,16 @@ export function LabWindow({ lab }: { lab: Lab | null }) {
         </div>
       </div>
     </>
+  )
+}
+
+/** The shell on the machine of the factory: ttyd in a frame. tmux keeps the session when the window closes. */
+export function TerminalWindow() {
+  return (
+    <div className="term">
+      <iframe src="/terminal/" title="Terminal" allow="clipboard-read; clipboard-write" onLoad={(e) => e.currentTarget.contentWindow?.focus()} />
+      <p className="dim">The session keeps running when you close this window. To copy, hold Shift (Option on a Mac) and select the text.</p>
+    </div>
   )
 }
 
@@ -216,7 +231,6 @@ export function StartWindow({ tickets, ticket, actions, onDone }: { tickets: str
           Start
         </button>
       </div>
-      {!actions.hasToken && <p>Actions are off. Open the link that factory web prints.</p>}
     </div>
   )
 }
