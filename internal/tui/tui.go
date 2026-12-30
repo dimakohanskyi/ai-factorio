@@ -89,7 +89,7 @@ type modal struct {
 	from string
 }
 
-// tabs, left to right. The key of a tab is its place, from 1, so the number on the screen is the key.
+// tabs, left to right. The key of a tab is its place, from 1.
 var tabs = []struct {
 	name   string
 	screen int
