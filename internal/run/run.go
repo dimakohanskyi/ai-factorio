@@ -24,6 +24,7 @@ import (
 
 	"ai-factorio/internal/config"
 	cj "ai-factorio/internal/ctx"
+	"ai-factorio/internal/inbox"
 	"ai-factorio/internal/sandbox"
 	"ai-factorio/internal/stats"
 
@@ -635,9 +636,11 @@ func (r *Runner) loop(ctx context.Context) error {
 		r.st.Note = ""
 		act, why := r.decide(unit, outs)
 		overBudget := false
+		box, _ := inbox.Load(r.dir) // the triage of PR comments counts too
+		usd, credits := r.st.CostUSD+box.CostUSD, r.st.Credits+box.Credits
 		if b := r.F.Budget; act.Do != "escalate" &&
-			((b.ChangeUSD > 0 && r.st.CostUSD > b.ChangeUSD) || (b.ChangeCredits > 0 && r.st.Credits > b.ChangeCredits)) {
-			act, why = config.Action{Do: "escalate"}, fmt.Sprintf("change budget spent: $%.2f, %.0f credits", r.st.CostUSD, r.st.Credits)
+			((b.ChangeUSD > 0 && usd > b.ChangeUSD) || (b.ChangeCredits > 0 && credits > b.ChangeCredits)) {
+			act, why = config.Action{Do: "escalate"}, fmt.Sprintf("change budget spent: $%.2f, %.0f credits", usd, credits)
 			overBudget = true
 		}
 		r.event("", "", 0, "decision", strings.TrimSpace(act.Do+" "+why))

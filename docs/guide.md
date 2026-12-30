@@ -96,7 +96,7 @@ go build -o bin/factory ./cmd/factory
 ./bin/factory explore [--new --label ..]      # a conversation with an agent in a sandbox; it writes tickets/<Id>.md, and <Id>-2, <Id>-3 for more tickets (D35, D48). TUI: L list, N new
 ./bin/factory lab                             # try experimental skills from lab/<store name>/.github/skills on the store's repos; reports in lab/<store name>/reports (D47). TUI: X
 make tui                                      # opens on Home (0): ticket board, menu, today. 1 board: n ticket, L explore (N new), a approve, A answer,
-                                              #   v accept, r rerun, x stop, o PR, t pane, c checks.yaml, E factory.yaml, F finish (PR merged, or a review), P prune,
+                                              #   v accept, r rerun, x stop, o PR, i PR inbox, t pane, c checks.yaml, E factory.yaml, F finish (PR merged, or a review), P prune,
                                               #   R remove sandboxes, ? keys. Footer: sandboxes, free disk, today's cost. factory.yaml theme: auto|dark|light.
 ```
 
@@ -111,6 +111,24 @@ A run stops and waits for you in four cases, each with a Telegram message, if `t
 A ticket is markdown with `Id:`, `Title:`, `Repos:` lines, then free text with acceptance criteria. An optional `Size:` line picks the flow (D38, D45): `quick` for a small fix, no line for an ordinary feature, `large` for several repos, a schema or API change, or a big feature (adds plan-review). Steps that belong to some flows carry `sizes:` in `pipeline.yaml`; a store's own `pipeline.yaml` must cover all three sizes.
 Add a `## Proof` section to say how you want it proven: QA runs those steps first, as written (D33).
 No per-repo check config: intake finds build, lint, and test in the repo and runs them in Docker (D32).
+
+## PR inbox
+
+While `factory web` or `factory tui` runs, the factory reads your open PRs each minute: review comments, comments, reviews, red checks and merge conflicts (D66). This starts when the change has a PR and ends when it is merged or closed.
+
+- While the change runs, new items are only listed. You get a message at once only when another person comments.
+- When the change waits (for example at `merge`), a read-only agent sorts the new items: **fix**, **reply**, **ignore**, or **you** (only you can do it, such as an approval), with a draft reply. You get one Telegram message.
+- You choose. The web page shows the items in the ticket window; in the TUI press `i`.
+
+```bash
+./bin/factory inbox <change>                                   # read now and list the items
+./bin/factory fix <change> --items rc123,ck1a2b --note "…"     # back to the builder; CI, QA and evidence run again
+./bin/factory fix <change> --items rc123 --from propose        # large change: plan again
+./bin/factory reply <change> --items ic456 --text "…"          # posted under your GitHub account
+./bin/factory ignore <change> --items ic789
+```
+
+Choose all items first and run one fix: each fix round runs QA again. The model of the sorting agent is `models: { triage: … }` in `factory.yaml`, else the agent's model. An error of the last read is in `<store>/logs/inbox.log`.
 
 ## Project settings
 
@@ -354,6 +372,7 @@ go test ./internal/tui -update                            # rewrite the TUI gold
 - At most `qa_slots` QA steps (default 2) run at once on the Mac, all stores together. The others wait, in no fixed order (D56). `factory try` does not wait.
 - Per-repo steps run repo after repo, not in parallel. `factory stop` kills a running agent step; a cmd step (preflight, ci) runs to its end.
 - Plan-review runs on the same agent as propose (copilot), with its own `model:` in `pipeline.yaml`.
+- The PR inbox is read only while `web` or `tui` runs. A resolved review thread stays listed until you ignore it. Review changes (`Size: review`) have no inbox.
 - Not in v1: deploy and monitoring, auto-merge.
 
 ## More pictures

@@ -37,6 +37,12 @@
   .runb[aria-expanded='true'] { outline: 2px solid #fff; outline-offset: -2px; }
 
   /* the log scrolls by itself, so that it can follow; a document scrolls with its tab */
+  .inbox ul { display: flex; flex-direction: column; gap: var(--g3); }
+  .inbox label { display: flex; flex-wrap: wrap; gap: var(--g2); align-items: center; min-height: var(--h); cursor: pointer; }
+  .inbox .text { max-height: 96px; overflow: auto; }
+  .inbox .reply { display: flex; gap: var(--g2); align-items: flex-start; }
+  .inbox textarea { flex: 1; width: 100%; }
+
   .panel pre { max-height: none; }
   .panel pre[tabindex] { height: 200px; }
   .tk .events { max-height: none; }
